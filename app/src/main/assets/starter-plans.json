@@ -1,0 +1,484 @@
+{
+  "schemaVersion": 1,
+  "weeklyNote": "Środa: masaż / wolne. Czwartek i niedziela: bieganie według samopoczucia — jeden trening szybszy, drugi spokojniejszy i dłuższy. Jeśli masaż wypada innego dnia, przesuń trening. W trudnym tygodniu można pominąć jedno bieganie.",
+  "plans": [
+    {
+      "id": "fe90c360-a2ea-5b9f-9765-e3555b3c6681",
+      "name": "GÓRA A",
+      "subtitle": "Poniedziałek · siła i objętość",
+      "note": "",
+      "exercises": [
+        {
+          "entryId": "542ca6da-7976-5ce5-abc5-404683ff37aa",
+          "exerciseId": "f0320689-69cd-510f-9473-9e6414b6cf03",
+          "name": "Rozgrzewka",
+          "sets": 1,
+          "repMin": 6,
+          "targets": [
+            0
+          ],
+          "restSeconds": 0,
+          "mode": "TIME",
+          "seconds": 300,
+          "weighted": false,
+          "note": "Rozgrzej każdy ćwiczony staw wymachami i dynamicznym rozciąganiem. Lekko pobudź mięśnie gumą oporową. Opcjonalnie 2–3 min skakanki lub walki z cieniem. W planie: 5–10 min.",
+          "progression": false
+        },
+        {
+          "entryId": "f0aa83de-816f-50d8-9326-f5472edd757e",
+          "exerciseId": "0fad91db-1de5-5e1d-ae8c-690b8273dfc0",
+          "name": "Wyciskanie sztangi leżąc",
+          "sets": 3,
+          "repMin": 6,
+          "targets": [
+            8,
+            8,
+            8
+          ],
+          "restSeconds": 180
+        },
+        {
+          "entryId": "0f6d9b03-494f-53ad-bc68-df070033f21a",
+          "exerciseId": "4c0d1eb0-7fbc-54d7-a502-2674b168689d",
+          "name": "Wiosłowanie sztangą w opadzie",
+          "sets": 3,
+          "repMin": 8,
+          "targets": [
+            10,
+            10,
+            10
+          ],
+          "restSeconds": 180
+        },
+        {
+          "entryId": "66d62bf5-bb11-52d3-aadb-2b3df670428d",
+          "exerciseId": "cb227d20-5299-5c36-ba7f-aa1b795ae349",
+          "name": "Wyciskanie hantli nad głowę",
+          "sets": 3,
+          "repMin": 10,
+          "targets": [
+            12,
+            12,
+            12
+          ],
+          "restSeconds": 180,
+          "alternativeName": "Dipy",
+          "alternativeId": "6c7c0c46-5cbe-5829-a71f-a8b14a24b050",
+          "alternativeWeighted": false,
+          "note": "Możesz wykonywać zamiennie z dipami, np. co drugi trening."
+        },
+        {
+          "entryId": "fa21eed1-f20a-5815-83db-4baebba564c6",
+          "exerciseId": "4a720e79-04d0-5cb5-a35e-25dcd7e98b40",
+          "name": "Rozpiętki",
+          "sets": 3,
+          "repMin": 12,
+          "targets": [
+            15,
+            15,
+            15
+          ],
+          "restSeconds": 120
+        },
+        {
+          "entryId": "c9b2c60e-4c19-5a38-b8f9-4b8f50471e00",
+          "exerciseId": "2cd00c12-4c79-50f1-bb66-f174b756dc29",
+          "name": "Wznosy bokiem",
+          "sets": 3,
+          "repMin": 10,
+          "targets": [
+            12,
+            12,
+            12
+          ],
+          "restSeconds": 120
+        },
+        {
+          "entryId": "cf2fd15d-c207-51bd-8686-42d18bf5a26d",
+          "exerciseId": "0459d158-5acb-5016-b993-fc9df4389d13",
+          "name": "Wyciskanie francuskie",
+          "sets": 3,
+          "repMin": 10,
+          "targets": [
+            12,
+            12,
+            12
+          ],
+          "restSeconds": 120,
+          "group": "824b0ea2-7f89-52de-853e-623e7e51e794",
+          "note": "Seria łączona: triceps → biceps → przerwa."
+        },
+        {
+          "entryId": "f3cd4741-9d2a-5795-8651-3d05a7dc52b0",
+          "exerciseId": "af88ca58-13c4-5d72-9cb9-fe69dcd81ff0",
+          "name": "Uginanie młotkowe",
+          "sets": 3,
+          "repMin": 10,
+          "targets": [
+            12,
+            12,
+            12
+          ],
+          "restSeconds": 120,
+          "group": "824b0ea2-7f89-52de-853e-623e7e51e794"
+        }
+      ]
+    },
+    {
+      "id": "5184ae3b-099f-5d31-9ab6-f682bea928fb",
+      "name": "DÓŁ A",
+      "subtitle": "Wtorek · nogi i stabilizacja",
+      "note": "Aktywna stopa na trzech punktach podparcia; pracuj na aktywnym brzuchu.",
+      "exercises": [
+        {
+          "entryId": "c32551dd-ac95-5124-8693-82fda19df1b1",
+          "exerciseId": "f0320689-69cd-510f-9473-9e6414b6cf03",
+          "name": "Rozgrzewka",
+          "sets": 1,
+          "repMin": 6,
+          "targets": [
+            0
+          ],
+          "restSeconds": 0,
+          "mode": "TIME",
+          "seconds": 300,
+          "weighted": false,
+          "note": "Rozgrzej każdy ćwiczony staw wymachami i dynamicznym rozciąganiem. Lekko pobudź mięśnie gumą oporową. Opcjonalnie 2–3 min skakanki lub walki z cieniem. W planie: 5–10 min.",
+          "progression": false
+        },
+        {
+          "entryId": "6f334247-6357-5ce8-9ec6-65a2719377e8",
+          "exerciseId": "3b6f26bc-7363-5ccc-af1e-ba80eb43402b",
+          "name": "Box squat",
+          "sets": 3,
+          "repMin": 6,
+          "targets": [
+            8,
+            8,
+            8
+          ],
+          "restSeconds": 180
+        },
+        {
+          "entryId": "3956ca7b-3331-5b21-be07-2ed3499506c2",
+          "exerciseId": "01cbf21e-1cba-51b4-864b-87ec1e6b59b5",
+          "name": "Żurawie",
+          "sets": 3,
+          "repMin": 8,
+          "targets": [
+            10,
+            10,
+            10
+          ],
+          "restSeconds": 180,
+          "weighted": false,
+          "progression": false
+        },
+        {
+          "entryId": "9d18595a-c2d0-5280-8f76-9184276b9f14",
+          "exerciseId": "e7e26cd9-e05d-5b33-86c3-f44b34ae3bc0",
+          "name": "Bułgary",
+          "sets": 3,
+          "repMin": 10,
+          "targets": [
+            12,
+            12,
+            12
+          ],
+          "restSeconds": 180,
+          "unilateral": true
+        },
+        {
+          "entryId": "27ed7434-092c-560b-9440-08966dc8e7e8",
+          "exerciseId": "8f88196f-55fa-5e0e-933d-d54f4d8fda29",
+          "name": "Łydka jednonóż na podwyższeniu",
+          "sets": 3,
+          "repMin": 12,
+          "targets": [
+            15,
+            15,
+            15
+          ],
+          "restSeconds": 120,
+          "unilateral": true,
+          "weighted": false,
+          "progression": false
+        },
+        {
+          "entryId": "a0d7f37b-076f-52da-b48b-5fe73c118d11",
+          "exerciseId": "f4d74aea-404c-5bde-b843-93724c0a95fd",
+          "name": "Przywodziciel w desce bokiem",
+          "sets": 3,
+          "repMin": 15,
+          "targets": [
+            20,
+            20,
+            20
+          ],
+          "restSeconds": 120,
+          "unilateral": true,
+          "weighted": false,
+          "mode": "TIME",
+          "seconds": 20,
+          "note": "Oryginalny zakres: 15–20 s na stronę.",
+          "progression": false
+        },
+        {
+          "entryId": "e0465083-6d2a-501b-a4da-42e4c79515b5",
+          "exerciseId": "e6c1e170-bd19-59d1-9134-eef6a11b6aa0",
+          "name": "Core, stopy i guma",
+          "sets": 1,
+          "repMin": 6,
+          "targets": [
+            0
+          ],
+          "restSeconds": 0,
+          "mode": "NOTE",
+          "weighted": false,
+          "note": "Core/brzuch oraz ćwiczenia ze stopą i gumą. Oryginalny plan nie podaje konkretnych ćwiczeń ani objętości; ten punkt możesz samodzielnie rozwinąć w edytorze.",
+          "progression": false
+        }
+      ]
+    },
+    {
+      "id": "c2452165-a86a-5abc-8870-159900c8f641",
+      "name": "GÓRA B",
+      "subtitle": "Piątek · plecy i barki",
+      "note": "",
+      "exercises": [
+        {
+          "entryId": "42dd7e09-bca3-5fd5-add5-d4c3a7a8c36c",
+          "exerciseId": "f0320689-69cd-510f-9473-9e6414b6cf03",
+          "name": "Rozgrzewka",
+          "sets": 1,
+          "repMin": 6,
+          "targets": [
+            0
+          ],
+          "restSeconds": 0,
+          "mode": "TIME",
+          "seconds": 300,
+          "weighted": false,
+          "note": "Rozgrzej każdy ćwiczony staw wymachami i dynamicznym rozciąganiem. Lekko pobudź mięśnie gumą oporową. Opcjonalnie 2–3 min skakanki lub walki z cieniem. W planie: 5–10 min.",
+          "progression": false
+        },
+        {
+          "entryId": "71b070ec-d33f-5390-877e-76aaf5eb5fd2",
+          "exerciseId": "d51a063d-1aae-51f8-816e-52594eb5d845",
+          "name": "Podciąganie",
+          "sets": 3,
+          "repMin": 6,
+          "targets": [
+            8,
+            8,
+            8
+          ],
+          "restSeconds": 180,
+          "weighted": false,
+          "progression": false
+        },
+        {
+          "entryId": "e6244b2d-8673-555a-a58e-7fb4ad42e91a",
+          "exerciseId": "3de93233-4db1-5d57-b813-55820a1cd267",
+          "name": "Wyciskanie hantli na skosie",
+          "sets": 3,
+          "repMin": 8,
+          "targets": [
+            10,
+            10,
+            10
+          ],
+          "restSeconds": 180
+        },
+        {
+          "entryId": "896202d7-4698-50a9-b873-aa66f9c282ea",
+          "exerciseId": "2bad6580-061c-51de-b4c6-9b38cebd2d65",
+          "name": "Wiosłowanie hantlem jednorącz",
+          "sets": 3,
+          "repMin": 10,
+          "targets": [
+            12,
+            12,
+            12
+          ],
+          "restSeconds": 180,
+          "unilateral": true
+        },
+        {
+          "entryId": "3f0c3428-f431-511e-af90-7e5dadb718bd",
+          "exerciseId": "8b2d8abd-6daf-5922-bfd3-b63c99995564",
+          "name": "Y raise",
+          "sets": 3,
+          "repMin": 12,
+          "targets": [
+            15,
+            15,
+            15
+          ],
+          "restSeconds": 120
+        },
+        {
+          "entryId": "9ea50e7e-911f-5911-953e-aab8b31b70b4",
+          "exerciseId": "2cd00c12-4c79-50f1-bb66-f174b756dc29",
+          "name": "Wznosy bokiem",
+          "sets": 3,
+          "repMin": 10,
+          "targets": [
+            12,
+            12,
+            12
+          ],
+          "restSeconds": 120
+        },
+        {
+          "entryId": "f0ab18fb-5e3a-5cbb-a663-f0041c5d56f9",
+          "exerciseId": "2260b314-2c59-55aa-b42d-ea8a66a03104",
+          "name": "Ściąganie gumy z góry na triceps",
+          "sets": 3,
+          "repMin": 10,
+          "targets": [
+            12,
+            12,
+            12
+          ],
+          "restSeconds": 120,
+          "weighted": false,
+          "group": "574499ab-9e85-5aaf-9278-974e26d2edf8",
+          "note": "Seria łączona: triceps → biceps → przerwa.",
+          "progression": false
+        },
+        {
+          "entryId": "a1348614-5c4f-522e-bd18-5dbd812993fd",
+          "exerciseId": "bd65d4f6-db28-5b59-a815-49037ea1f231",
+          "name": "Uginanie z supinacją w oparciu o kolano",
+          "sets": 3,
+          "repMin": 10,
+          "targets": [
+            12,
+            12,
+            12
+          ],
+          "restSeconds": 120,
+          "unilateral": true,
+          "group": "574499ab-9e85-5aaf-9278-974e26d2edf8"
+        }
+      ]
+    },
+    {
+      "id": "d96844bf-9eff-5259-996a-5c55adb81467",
+      "name": "DÓŁ B",
+      "subtitle": "Sobota · tył nóg i kontrola",
+      "note": "Aktywna stopa na trzech punktach podparcia; pracuj na aktywnym brzuchu.",
+      "exercises": [
+        {
+          "entryId": "f977f541-c890-5445-9cd1-165b4e661410",
+          "exerciseId": "f0320689-69cd-510f-9473-9e6414b6cf03",
+          "name": "Rozgrzewka",
+          "sets": 1,
+          "repMin": 6,
+          "targets": [
+            0
+          ],
+          "restSeconds": 0,
+          "mode": "TIME",
+          "seconds": 300,
+          "weighted": false,
+          "note": "Rozgrzej każdy ćwiczony staw wymachami i dynamicznym rozciąganiem. Lekko pobudź mięśnie gumą oporową. Opcjonalnie 2–3 min skakanki lub walki z cieniem. W planie: 5–10 min.",
+          "progression": false
+        },
+        {
+          "entryId": "39e1626c-4657-5732-af6d-a31db1c5e9b7",
+          "exerciseId": "9b3801a7-fe0b-5f56-9078-5b42dcd93b22",
+          "name": "RDL",
+          "sets": 3,
+          "repMin": 6,
+          "targets": [
+            8,
+            8,
+            8
+          ],
+          "restSeconds": 180
+        },
+        {
+          "entryId": "cd21eb57-064f-58eb-b8ef-7d5b8762cfb2",
+          "exerciseId": "0b1249d1-449b-58e7-a1ee-06f4c80adbf6",
+          "name": "Krzesełko przy ścianie",
+          "sets": 3,
+          "repMin": 8,
+          "targets": [
+            10,
+            10,
+            10
+          ],
+          "restSeconds": 180,
+          "weighted": false,
+          "mode": "TIME",
+          "seconds": 10,
+          "note": "Zapis 3×8–10 z dokumentu interpretujemy jako sekundy, zgodnie z ustaleniem.",
+          "progression": false
+        },
+        {
+          "entryId": "7692bb83-e312-5408-bce6-728f09e933f7",
+          "exerciseId": "c19dcd49-9064-5a18-93e4-5d9615c1d00f",
+          "name": "Glute bridge jednonóż",
+          "sets": 3,
+          "repMin": 10,
+          "targets": [
+            12,
+            12,
+            12
+          ],
+          "restSeconds": 180,
+          "unilateral": true,
+          "weighted": false,
+          "progression": false
+        },
+        {
+          "entryId": "defb529d-48c7-5b05-880f-c00042c1db47",
+          "exerciseId": "14f48176-7903-51fe-a4c0-9809f6ac8818",
+          "name": "Ćwiczenie na piszczelowy",
+          "sets": 3,
+          "repMin": 12,
+          "targets": [
+            15,
+            15,
+            15
+          ],
+          "restSeconds": 120,
+          "weighted": false,
+          "progression": false
+        },
+        {
+          "entryId": "c459a456-27b7-5c41-abfe-e8048d0f94bb",
+          "exerciseId": "e91ddca9-a3ab-5bbf-ae00-93e00a0a7234",
+          "name": "Ćwiczenie na odwodziciel",
+          "sets": 3,
+          "repMin": 10,
+          "targets": [
+            12,
+            12,
+            12
+          ],
+          "restSeconds": 120,
+          "weighted": false,
+          "progression": false
+        },
+        {
+          "entryId": "c0091024-57d9-5dde-9791-d6bb7eaaa11b",
+          "exerciseId": "e6c1e170-bd19-59d1-9134-eef6a11b6aa0",
+          "name": "Core, stopy i guma",
+          "sets": 1,
+          "repMin": 6,
+          "targets": [
+            0
+          ],
+          "restSeconds": 0,
+          "mode": "NOTE",
+          "weighted": false,
+          "note": "Core/brzuch oraz ćwiczenia ze stopą i gumą. Oryginalny plan nie podaje konkretnych ćwiczeń ani objętości; ten punkt możesz samodzielnie rozwinąć w edytorze.",
+          "progression": false
+        }
+      ]
+    }
+  ]
+}
