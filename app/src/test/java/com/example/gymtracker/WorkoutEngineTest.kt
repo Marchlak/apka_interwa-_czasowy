@@ -579,7 +579,9 @@ class WorkoutEngineTest {
         assertEquals(listOf("GÓRA A", "DÓŁ A", "GÓRA B", "DÓŁ B"), seed.plans.map { it.name })
         seed.plans.forEach { p ->
             assertEquals(300, p.exercises.first().seconds)
-            assertTrue(p.exercises.drop(1).take(3).all { it.restSeconds == 180 })
+            assertEquals(if (p.name == "DÓŁ B") listOf(180, 90, 120) else listOf(180, 180, 180),
+                p.exercises.drop(1).take(3).map { it.restSeconds })
+            assertTrue(p.exercises.all { it.restAfterSeconds != null && it.restAfter() in 0..3600 })
             assertEquals(p.exercises.size, p.exercises.map { it.entryId }.distinct().size)
         }
         assertEquals(10, seed.plans.last().exercises.first { it.name == "Krzesełko przy ścianie" }.seconds)

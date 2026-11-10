@@ -2,10 +2,10 @@
     <style name="Theme.Gymtracker" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:fontFamily">sans</item>
         <item name="android:windowLightStatusBar">false</item>
-        <item name="android:statusBarColor">#10130F</item>
-        <item name="android:navigationBarColor">#10130F</item>
+        <item name="android:statusBarColor">@color/mocha_base</item>
+        <item name="android:navigationBarColor">@color/mocha_mantle</item>
         <item name="android:windowActionModeOverlay">true</item>
-        <item name="android:colorAccent">#CDFA79</item>
-        <item name="android:windowBackground">#10130F</item>
+        <item name="android:colorAccent">@color/mocha_mauve</item>
+        <item name="android:windowBackground">@color/mocha_base</item>
     </style>
 </resources>

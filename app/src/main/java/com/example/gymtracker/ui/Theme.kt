@@ -24,19 +24,61 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-val Ink = Color(0xFF101510)
-val CardColor = Color(0xFF1C231D)
-val Edge = Color(0xFF333E33)
-val Lime = Color(0xFFD1F98A)
-val Muted = Color(0xFF9EA99B)
-val Ice = Color(0xFFBAD9ED)
-val Orange = Color(0xFFFFBD8A)
-val White = Color(0xFFF0F3E9)
+// Catppuccin Mocha, matching ~/.config/polybar/config.ini and i3 themes.conf.
+val Ink = Color(0xFF1E1E2E)
+val Mantle = Color(0xFF181825)
+val Crust = Color(0xFF11111B)
+val CardColor = Color(0xFF313244)
+val Edge = Color(0xFF45475A)
+val Accent = Color(0xFFCBA6F7)
+val Muted = Color(0xFFA6ADC8)
+val Info = Color(0xFF89B4FA)
+val Warning = Color(0xFFFAB387)
+val TextColor = Color(0xFFCDD6F4)
+private val Teal = Color(0xFF94E2D5)
+private val Alert = Color(0xFFF38BA8)
+
+private val MochaColors = darkColorScheme(
+    primary = Accent,
+    onPrimary = Crust,
+    primaryContainer = CardColor,
+    onPrimaryContainer = Accent,
+    inversePrimary = Ink,
+    secondary = Info,
+    onSecondary = Crust,
+    secondaryContainer = CardColor,
+    onSecondaryContainer = Info,
+    tertiary = Teal,
+    onTertiary = Crust,
+    tertiaryContainer = CardColor,
+    onTertiaryContainer = Teal,
+    background = Ink,
+    onBackground = TextColor,
+    surface = Ink,
+    onSurface = TextColor,
+    surfaceVariant = CardColor,
+    onSurfaceVariant = Muted,
+    surfaceTint = Accent,
+    inverseSurface = TextColor,
+    inverseOnSurface = Ink,
+    error = Alert,
+    onError = Crust,
+    errorContainer = CardColor,
+    onErrorContainer = Alert,
+    outline = Color(0xFF6C7086),
+    outlineVariant = Edge,
+    scrim = Crust,
+    surfaceBright = CardColor,
+    surfaceDim = Mantle,
+    surfaceContainerLowest = Crust,
+    surfaceContainerLow = Mantle,
+    surfaceContainer = Ink,
+    surfaceContainerHigh = CardColor,
+    surfaceContainerHighest = Edge,
+)
 
 @Composable fun GymTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = darkColorScheme(primary = Lime, onPrimary = Ink, secondary = Ice,
-        background = Ink, surface = Ink, surfaceVariant = CardColor, onSurface = White,
-        onSurfaceVariant = Muted, outline = Edge, error = Color(0xFFFFB4A9)),
+    MaterialTheme(colorScheme = MochaColors,
         typography = Typography(
             headlineLarge = androidx.compose.ui.text.TextStyle(fontSize = 34.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1).sp),
             headlineMedium = androidx.compose.ui.text.TextStyle(fontSize = 28.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp),
@@ -62,7 +104,7 @@ val White = Color(0xFFF0F3E9)
     }
 }
 @Composable fun Panel(modifier: Modifier = Modifier, color: Color = CardColor, content: @Composable ColumnScope.() -> Unit) {
-    Surface(modifier, color = color, contentColor = White, shape = RoundedCornerShape(24.dp), border = BorderStroke(1.dp, if (color == CardColor) Edge else color)) {
+    Surface(modifier, color = color, contentColor = TextColor, shape = RoundedCornerShape(24.dp), border = BorderStroke(1.dp, if (color == CardColor) Edge else color)) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
     }
 }
@@ -72,14 +114,14 @@ val White = Color(0xFFF0F3E9)
         Icon(icon, contentDescription = null, Modifier.size(21.dp))
     }
 }
-@Composable fun Tag(text: String, color: Color = Lime) {
+@Composable fun Tag(text: String, color: Color = Accent) {
     Surface(color = color.copy(alpha = .10f), shape = RoundedCornerShape(8.dp)) {
         Text(text, Modifier.padding(horizontal = 10.dp, vertical = 6.dp), color = color, fontSize = 12.sp, fontWeight = FontWeight.Medium)
     }
 }
-@Composable fun SettingRow(title: String, subtitle: String, value: Boolean, onChange: (Boolean) -> Unit) {
+@Composable fun SettingRow(title: String, subtitle: String? = null, value: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().clickable { onChange(!value) }.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f).padding(end = 12.dp)) { Text(title, style = MaterialTheme.typography.titleMedium); Text(subtitle, color = Muted, style = MaterialTheme.typography.bodyMedium) }
+        Column(Modifier.weight(1f).padding(end = 12.dp)) { Text(title, style = MaterialTheme.typography.titleMedium); if (subtitle != null) Text(subtitle, color = Muted, style = MaterialTheme.typography.bodyMedium) }
         Switch(value, onCheckedChange = onChange)
     }
 }
@@ -96,6 +138,6 @@ fun resultText(r: SetResult?, e: Exercise): String = when (r?.status) {
         ExerciseMode.REPS -> "${r.reps ?: "—"} powt."
         ExerciseMode.TIME -> "${r.seconds ?: "—"} s"
         ExerciseMode.NOTE -> "Wykonano"
-    } + if (e.weighted) " · ${kilograms(r.weightGrams)} kg" else ""
+    } + if (e.weighted) r.weightGrams?.let { " · ${kilograms(it)} kg" } ?: " · ciężar nieznany" else ""
 }
 fun dateText(ms: Long, pattern: String = "d MMMM · HH:mm"): String = SimpleDateFormat(pattern, Locale.forLanguageTag("pl-PL")).format(Date(ms))

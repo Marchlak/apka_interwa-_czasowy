@@ -38,8 +38,8 @@ private val ExerciseSaver = Saver<Exercise, String>(save = { Json.encodeToString
         draft.exercises.forEachIndexed { index, e ->
             Panel(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) { Text("${index + 1}. ${e.name}", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium); IconButton({ editing = e }) { Icon(Icons.Rounded.Edit, "Edytuj ${e.name}") } }
-                Text(exerciseSummary(e), color = Lime)
-                if (e.group != null) Tag("Seria łączona", Ice)
+                Text(exerciseSummary(e), color = Accent)
+                if (e.group != null) Tag("Seria łączona", Info)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     IconButton({ val list = draft.exercises.toMutableList(); val moved = list.removeAt(index).copy(group = null); list.add(index - 1, moved); draft = draft.copy(exercises = list) }, enabled = index > 0) { Icon(Icons.Rounded.ArrowUpward, "Przenieś wyżej") }
                     IconButton({ val list = draft.exercises.toMutableList(); val moved = list.removeAt(index).copy(group = null); list.add(index + 1, moved); draft = draft.copy(exercises = list) }, enabled = index < draft.exercises.lastIndex) { Icon(Icons.Rounded.ArrowDownward, "Przenieś niżej") }
@@ -115,7 +115,7 @@ private val ExerciseSaver = Saver<Exercise, String>(save = { Json.encodeToString
                 }
                 if (e.mode != ExerciseMode.NOTE) {
                     SettingRow("Osobno lewa i prawa", "Ten sam cel i ciężar, dwa osobne wyniki", e.unilateral) { e = e.copy(unilateral = it) }
-                    SettingRow("Z dodatkowym ciężarem", "Hantle: jedna sztuka; sztanga: łączna masa", e.weighted) { e = e.copy(weighted = it) }
+                    SettingRow("Dodatkowy ciężar", value = e.weighted) { e = e.copy(weighted = it) }
                     if (e.weighted) {
                         OutlinedTextField(weight, { weight = it }, Modifier.fillMaxWidth(), label = { Text("Ciężar początkowy (opcjonalnie)") }, suffix = { Text("kg") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
                         if (e.mode == ExerciseMode.REPS) {
@@ -126,15 +126,16 @@ private val ExerciseSaver = Saver<Exercise, String>(save = { Json.encodeToString
                 }
                 HorizontalDivider(color = Edge)
                 Text("Przejścia między etapami", style = MaterialTheme.typography.titleLarge)
-                SettingRow("Potwierdź koniec ćwiczenia", "Możesz zapisać wynik lub przejść bez wpisywania", e.workTransition == Transition.CONFIRM) { e = e.copy(workTransition = if (it) Transition.CONFIRM else Transition.AUTO) }
-                if (e.mode == ExerciseMode.REPS && e.workTransition == Transition.AUTO && limit.toIntOrNull() == 0) Text("Bez limitu czasu serię kończy przycisk. Ustaw limit, jeśli chcesz całkowicie automatyczne przejście.", color = Orange)
+                if (e.mode == ExerciseMode.TIME) SettingRow("Potwierdź koniec ćwiczenia", value = e.workTransition == Transition.CONFIRM) {
+                    e = e.copy(workTransition = if (it) Transition.CONFIRM else Transition.AUTO)
+                }
                 NumericField("Przerwa między seriami (s), 0 = bez przerwy", rest, { rest = it })
                 NumericField("Przerwa przed następnym ćwiczeniem (s)", restAfter, { restAfter = it })
                 Text("Każdą przerwę ustawisz osobno: 0–3600 s. W serii łączonej liczą się czasy ostatniego ćwiczenia grupy.", color = Muted, style = MaterialTheme.typography.bodyMedium)
                 SettingRow("Potwierdź koniec odpoczynku", "Wyłączone: ćwiczenie startuje automatycznie", e.restTransition == Transition.CONFIRM) { e = e.copy(restTransition = if (it) Transition.CONFIRM else Transition.AUTO) }
                 if (previous != null) SettingRow("Połącz z poprzednim", "${previous.name} → to ćwiczenie → odpoczynek", linked) { linked = it }
                 OutlinedTextField(e.note, { e = e.copy(note = it) }, Modifier.fillMaxWidth(), label = { Text("Wskazówki") }, minLines = 2)
-                if (!valid) Text("Uzupełnij poprawne wartości. Cele muszą pasować do liczby serii; ciężar i czasy nie mogą być ujemne.", color = Orange, style = MaterialTheme.typography.bodyMedium)
+                if (!valid) Text("Uzupełnij poprawne wartości. Cele muszą pasować do liczby serii; ciężar i czasy nie mogą być ujemne.", color = Warning, style = MaterialTheme.typography.bodyMedium)
                 PrimaryButton("Gotowe", enabled = valid, icon = Icons.Rounded.Check) {
                     val n = count!!
                     val goals = if (e.mode == ExerciseMode.REPS) if (parsedTargets.size == 1) List(n) { parsedTargets[0]!! } else parsedTargets.filterNotNull() else List(n) { 0 }

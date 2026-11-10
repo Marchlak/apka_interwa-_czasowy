@@ -22,7 +22,8 @@
           "seconds": 300,
           "weighted": false,
           "note": "Rozgrzej każdy ćwiczony staw wymachami i dynamicznym rozciąganiem. Lekko pobudź mięśnie gumą oporową. Opcjonalnie 2–3 min skakanki lub walki z cieniem. W planie: 5–10 min.",
-          "progression": false
+          "progression": false,
+          "restAfterSeconds": 0
         },
         {
           "entryId": "f0aa83de-816f-50d8-9326-f5472edd757e",
@@ -35,7 +36,8 @@
             8,
             8
           ],
-          "restSeconds": 180
+          "restSeconds": 180,
+          "restAfterSeconds": 120
         },
         {
           "entryId": "0f6d9b03-494f-53ad-bc68-df070033f21a",
@@ -48,7 +50,8 @@
             10,
             10
           ],
-          "restSeconds": 180
+          "restSeconds": 180,
+          "restAfterSeconds": 120
         },
         {
           "entryId": "66d62bf5-bb11-52d3-aadb-2b3df670428d",
@@ -65,7 +68,8 @@
           "alternativeName": "Dipy",
           "alternativeId": "6c7c0c46-5cbe-5829-a71f-a8b14a24b050",
           "alternativeWeighted": false,
-          "note": "Możesz wykonywać zamiennie z dipami, np. co drugi trening."
+          "note": "Możesz wykonywać zamiennie z dipami, np. co drugi trening.",
+          "restAfterSeconds": 120
         },
         {
           "entryId": "fa21eed1-f20a-5815-83db-4baebba564c6",
@@ -78,7 +82,8 @@
             15,
             15
           ],
-          "restSeconds": 120
+          "restSeconds": 90,
+          "restAfterSeconds": 90
         },
         {
           "entryId": "c9b2c60e-4c19-5a38-b8f9-4b8f50471e00",
@@ -91,7 +96,8 @@
             12,
             12
           ],
-          "restSeconds": 120
+          "restSeconds": 90,
+          "restAfterSeconds": 90
         },
         {
           "entryId": "cf2fd15d-c207-51bd-8686-42d18bf5a26d",
@@ -106,7 +112,8 @@
           ],
           "restSeconds": 120,
           "group": "824b0ea2-7f89-52de-853e-623e7e51e794",
-          "note": "Seria łączona: triceps → biceps → przerwa."
+          "note": "Seria łączona: triceps → biceps → przerwa.",
+          "restAfterSeconds": 90
         },
         {
           "entryId": "f3cd4741-9d2a-5795-8651-3d05a7dc52b0",
@@ -120,7 +127,8 @@
             12
           ],
           "restSeconds": 120,
-          "group": "824b0ea2-7f89-52de-853e-623e7e51e794"
+          "group": "824b0ea2-7f89-52de-853e-623e7e51e794",
+          "restAfterSeconds": 0
         }
       ]
     },
@@ -144,7 +152,8 @@
           "seconds": 300,
           "weighted": false,
           "note": "Rozgrzej każdy ćwiczony staw wymachami i dynamicznym rozciąganiem. Lekko pobudź mięśnie gumą oporową. Opcjonalnie 2–3 min skakanki lub walki z cieniem. W planie: 5–10 min.",
-          "progression": false
+          "progression": false,
+          "restAfterSeconds": 0
         },
         {
           "entryId": "6f334247-6357-5ce8-9ec6-65a2719377e8",
@@ -157,7 +166,8 @@
             8,
             8
           ],
-          "restSeconds": 180
+          "restSeconds": 180,
+          "restAfterSeconds": 180
         },
         {
           "entryId": "3956ca7b-3331-5b21-be07-2ed3499506c2",
@@ -172,7 +182,8 @@
           ],
           "restSeconds": 180,
           "weighted": false,
-          "progression": false
+          "progression": false,
+          "restAfterSeconds": 180
         },
         {
           "entryId": "9d18595a-c2d0-5280-8f76-9184276b9f14",
@@ -186,7 +197,8 @@
             12
           ],
           "restSeconds": 180,
-          "unilateral": true
+          "unilateral": true,
+          "restAfterSeconds": 120
         },
         {
           "entryId": "27ed7434-092c-560b-9440-08966dc8e7e8",
@@ -199,10 +211,11 @@
             15,
             15
           ],
-          "restSeconds": 120,
+          "restSeconds": 90,
           "unilateral": true,
           "weighted": false,
-          "progression": false
+          "progression": false,
+          "restAfterSeconds": 90
         },
         {
           "entryId": "a0d7f37b-076f-52da-b48b-5fe73c118d11",
@@ -215,13 +228,14 @@
             20,
             20
           ],
-          "restSeconds": 120,
+          "restSeconds": 90,
           "unilateral": true,
           "weighted": false,
           "mode": "TIME",
           "seconds": 20,
           "note": "Oryginalny zakres: 15–20 s na stronę.",
-          "progression": false
+          "progression": false,
+          "restAfterSeconds": 90
         },
         {
           "entryId": "e0465083-6d2a-501b-a4da-42e4c79515b5",
@@ -236,7 +250,8 @@
           "mode": "NOTE",
           "weighted": false,
           "note": "Core/brzuch oraz ćwiczenia ze stopą i gumą. Oryginalny plan nie podaje konkretnych ćwiczeń ani objętości; ten punkt możesz samodzielnie rozwinąć w edytorze.",
-          "progression": false
+          "progression": false,
+          "restAfterSeconds": 0
         }
       ]
     },
@@ -260,7 +275,8 @@
           "seconds": 300,
           "weighted": false,
           "note": "Rozgrzej każdy ćwiczony staw wymachami i dynamicznym rozciąganiem. Lekko pobudź mięśnie gumą oporową. Opcjonalnie 2–3 min skakanki lub walki z cieniem. W planie: 5–10 min.",
-          "progression": false
+          "progression": false,
+          "restAfterSeconds": 0
         },
         {
           "entryId": "71b070ec-d33f-5390-877e-76aaf5eb5fd2",
@@ -275,7 +291,8 @@
           ],
           "restSeconds": 180,
           "weighted": false,
-          "progression": false
+          "progression": false,
+          "restAfterSeconds": 120
         },
         {
           "entryId": "e6244b2d-8673-555a-a58e-7fb4ad42e91a",
@@ -288,7 +305,8 @@
             10,
             10
           ],
-          "restSeconds": 180
+          "restSeconds": 180,
+          "restAfterSeconds": 120
         },
         {
           "entryId": "896202d7-4698-50a9-b873-aa66f9c282ea",
@@ -302,7 +320,8 @@
             12
           ],
           "restSeconds": 180,
-          "unilateral": true
+          "unilateral": true,
+          "restAfterSeconds": 120
         },
         {
           "entryId": "3f0c3428-f431-511e-af90-7e5dadb718bd",
@@ -315,7 +334,8 @@
             15,
             15
           ],
-          "restSeconds": 120
+          "restSeconds": 90,
+          "restAfterSeconds": 90
         },
         {
           "entryId": "9ea50e7e-911f-5911-953e-aab8b31b70b4",
@@ -328,7 +348,8 @@
             12,
             12
           ],
-          "restSeconds": 120
+          "restSeconds": 90,
+          "restAfterSeconds": 90
         },
         {
           "entryId": "f0ab18fb-5e3a-5cbb-a663-f0041c5d56f9",
@@ -345,7 +366,8 @@
           "weighted": false,
           "group": "574499ab-9e85-5aaf-9278-974e26d2edf8",
           "note": "Seria łączona: triceps → biceps → przerwa.",
-          "progression": false
+          "progression": false,
+          "restAfterSeconds": 90
         },
         {
           "entryId": "a1348614-5c4f-522e-bd18-5dbd812993fd",
@@ -360,7 +382,8 @@
           ],
           "restSeconds": 120,
           "unilateral": true,
-          "group": "574499ab-9e85-5aaf-9278-974e26d2edf8"
+          "group": "574499ab-9e85-5aaf-9278-974e26d2edf8",
+          "restAfterSeconds": 0
         }
       ]
     },
@@ -384,7 +407,8 @@
           "seconds": 300,
           "weighted": false,
           "note": "Rozgrzej każdy ćwiczony staw wymachami i dynamicznym rozciąganiem. Lekko pobudź mięśnie gumą oporową. Opcjonalnie 2–3 min skakanki lub walki z cieniem. W planie: 5–10 min.",
-          "progression": false
+          "progression": false,
+          "restAfterSeconds": 0
         },
         {
           "entryId": "39e1626c-4657-5732-af6d-a31db1c5e9b7",
@@ -397,7 +421,8 @@
             8,
             8
           ],
-          "restSeconds": 180
+          "restSeconds": 180,
+          "restAfterSeconds": 120
         },
         {
           "entryId": "cd21eb57-064f-58eb-b8ef-7d5b8762cfb2",
@@ -410,12 +435,13 @@
             10,
             10
           ],
-          "restSeconds": 180,
+          "restSeconds": 90,
           "weighted": false,
           "mode": "TIME",
           "seconds": 10,
           "note": "Zapis 3×8–10 z dokumentu interpretujemy jako sekundy, zgodnie z ustaleniem.",
-          "progression": false
+          "progression": false,
+          "restAfterSeconds": 90
         },
         {
           "entryId": "7692bb83-e312-5408-bce6-728f09e933f7",
@@ -428,10 +454,11 @@
             12,
             12
           ],
-          "restSeconds": 180,
+          "restSeconds": 120,
           "unilateral": true,
           "weighted": false,
-          "progression": false
+          "progression": false,
+          "restAfterSeconds": 120
         },
         {
           "entryId": "defb529d-48c7-5b05-880f-c00042c1db47",
@@ -444,9 +471,10 @@
             15,
             15
           ],
-          "restSeconds": 120,
+          "restSeconds": 90,
           "weighted": false,
-          "progression": false
+          "progression": false,
+          "restAfterSeconds": 90
         },
         {
           "entryId": "c459a456-27b7-5c41-abfe-e8048d0f94bb",
@@ -459,9 +487,10 @@
             12,
             12
           ],
-          "restSeconds": 120,
+          "restSeconds": 90,
           "weighted": false,
-          "progression": false
+          "progression": false,
+          "restAfterSeconds": 90
         },
         {
           "entryId": "c0091024-57d9-5dde-9791-d6bb7eaaa11b",
@@ -476,7 +505,8 @@
           "mode": "NOTE",
           "weighted": false,
           "note": "Core/brzuch oraz ćwiczenia ze stopą i gumą. Oryginalny plan nie podaje konkretnych ćwiczeń ani objętości; ten punkt możesz samodzielnie rozwinąć w edytorze.",
-          "progression": false
+          "progression": false,
+          "restAfterSeconds": 0
         }
       ]
     }

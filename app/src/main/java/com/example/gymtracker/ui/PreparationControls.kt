@@ -24,10 +24,10 @@ import com.example.gymtracker.domain.*
         Surface(onClick = { editing = after }, enabled = enabled, color = Ink, shape = RoundedCornerShape(12.dp),
             modifier = Modifier.fillMaxWidth().testTag("${if (after) "exercise" else "set"}-rest-${exercise.entryId}")) {
             Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Icon(Icons.Rounded.Timer, null, tint = Lime)
+                Icon(Icons.Rounded.Timer, null, tint = Accent)
                 Column(Modifier.weight(1f)) {
                     Text(if (after) "Przerwa przed następnym ćwiczeniem" else "Przerwa między seriami", style = MaterialTheme.typography.bodyMedium)
-                    Text(if (seconds == 0) "Bez przerwy" else "$seconds s · ${clockText(seconds.toLong())}", color = Lime)
+                    Text(if (seconds == 0) "Bez przerwy" else "$seconds s · ${clockText(seconds.toLong())}", color = Accent)
                 }
                 Icon(Icons.Rounded.Edit, "Ustaw przerwę", tint = Muted)
             }
@@ -48,7 +48,7 @@ import com.example.gymtracker.domain.*
     val parsed = value.toIntOrNull()?.takeIf { it in 0..3600 }
     AlertDialog(onDismissRequest = onDismiss, title = { Text(if (betweenExercises) "Przerwa między ćwiczeniami" else "Przerwa między seriami") }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (exerciseName.isNotBlank()) Text(exerciseName, color = Lime)
+            if (exerciseName.isNotBlank()) Text(exerciseName, color = Accent)
             OutlinedTextField(value, { value = it }, Modifier.fillMaxWidth().testTag("$tagPrefix-seconds"),
                 label = { Text("Pełna długość przerwy (s)") }, singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), isError = parsed == null,
@@ -83,7 +83,7 @@ fun workoutDurationText(seconds: Long): String {
     Row(Modifier.fillMaxWidth().testTag("workout-duration"), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("Szacowany czas treningu", color = Muted, style = MaterialTheme.typography.bodyMedium)
-            Text("Około ${workoutDurationText(duration.totalSeconds)}", style = MaterialTheme.typography.titleLarge, color = Lime)
+            Text("Około ${workoutDurationText(duration.totalSeconds)}", style = MaterialTheme.typography.titleLarge, color = Accent)
         }
         IconButton({ details = true }) { Icon(Icons.Rounded.Info, "Jak obliczono czas?", tint = Muted) }
     }

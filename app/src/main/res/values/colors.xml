@@ -1,1 +1,6 @@
-<resources />
+<resources>
+    <!-- Catppuccin Mocha, shared by the launch theme and launcher icon. -->
+    <color name="mocha_base">#1E1E2E</color>
+    <color name="mocha_mantle">#181825</color>
+    <color name="mocha_mauve">#CBA6F7</color>
+</resources>

@@ -39,15 +39,15 @@ val PlanSaver = Saver<WorkoutPlan, String>(save = { Json.encodeToString(it) }, r
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         Spacer(Modifier.height(6.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.GraphicEq, null, tint = Lime, modifier = Modifier.size(25.dp))
+            Icon(Icons.Rounded.GraphicEq, null, tint = Accent, modifier = Modifier.size(25.dp))
             Text("INTERWAŁ", Modifier.padding(start = 9.dp).weight(1f), fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp, fontSize = 16.sp)
         }
         if (active != null) {
-            Panel(color = Lime, modifier = Modifier.fillMaxWidth()) {
+            Panel(color = Accent, modifier = Modifier.fillMaxWidth()) {
                 Eyebrow("Trening w toku", Ink)
                 Text(active.plan.name, color = Ink, style = MaterialTheme.typography.headlineMedium)
                 active.exercise()?.let { Text(it.name, color = Ink) }
-                Button(onResume, Modifier.fillMaxWidth().height(52.dp), colors = ButtonDefaults.buttonColors(containerColor = Ink, contentColor = Lime), shape = RoundedCornerShape(16.dp)) {
+                Button(onResume, Modifier.fillMaxWidth().height(52.dp), colors = ButtonDefaults.buttonColors(containerColor = Ink, contentColor = Accent), shape = RoundedCornerShape(16.dp)) {
                     Text("Wróć do treningu", Modifier.weight(1f)); Icon(Icons.Rounded.PlayArrow, null)
                 }
                 TextButton({ finish = true }, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("finish-active-workout"),
@@ -57,10 +57,10 @@ val PlanSaver = Saver<WorkoutPlan, String>(save = { Json.encodeToString(it) }, r
                 }
             }
         } else if (recommended != null) {
-            Panel(color = Lime, modifier = Modifier.fillMaxWidth()) {
+            Panel(color = Accent, modifier = Modifier.fillMaxWidth()) {
                 Text(recommended.name, style = MaterialTheme.typography.headlineLarge, color = Ink)
                 Text("${recommended.exercises.count { it.mode != ExerciseMode.NOTE && it.name != "Rozgrzewka" }} ćwiczeń", color = Ink, style = MaterialTheme.typography.bodyMedium)
-                Button({ onPlan(recommended) }, Modifier.fillMaxWidth().height(52.dp), colors = ButtonDefaults.buttonColors(containerColor = Ink, contentColor = Lime), shape = RoundedCornerShape(16.dp)) {
+                Button({ onPlan(recommended) }, Modifier.fillMaxWidth().height(52.dp), colors = ButtonDefaults.buttonColors(containerColor = Ink, contentColor = Accent), shape = RoundedCornerShape(16.dp)) {
                     Text("Przygotuj trening", Modifier.weight(1f)); Icon(Icons.AutoMirrored.Rounded.ArrowForward, null)
                 }
             }
@@ -76,7 +76,7 @@ val PlanSaver = Saver<WorkoutPlan, String>(save = { Json.encodeToString(it) }, r
         data.plans.forEachIndexed { index, plan ->
             Surface(Modifier.fillMaxWidth().clickable { onPlan(plan) }, color = CardColor, shape = RoundedCornerShape(22.dp), border = BorderStroke(1.dp, Edge)) {
                 Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text("%02d".format(index + 1), color = Lime, fontSize = 21.sp, fontWeight = FontWeight.Light)
+                    Text("%02d".format(index + 1), color = Accent, fontSize = 21.sp, fontWeight = FontWeight.Light)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text(plan.name, style = MaterialTheme.typography.titleLarge)
                         Text(plan.subtitle, color = Muted, style = MaterialTheme.typography.bodyMedium)
@@ -101,7 +101,7 @@ val PlanSaver = Saver<WorkoutPlan, String>(save = { Json.encodeToString(it) }, r
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Spacer(Modifier.height(6.dp))
         PageHeader(plan.name, plan.subtitle, onBack) { IconButton(onEdit) { Icon(Icons.Rounded.Edit, "Edytuj plan") } }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Tag("${plan.exercises.size} pozycji"); Tag("${plan.exercises.sumOf { it.sets }} serii", Ice) }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Tag("${plan.exercises.size} pozycji"); Tag("${plan.exercises.sumOf { it.sets }} serii", Info) }
         if (plan.note.isNotBlank()) Text(plan.note, color = Muted)
         PrimaryButton("Przygotuj ciężary i zacznij", onClick = onStart)
         plan.exercises.forEachIndexed { index, exercise ->
@@ -111,12 +111,14 @@ val PlanSaver = Saver<WorkoutPlan, String>(save = { Json.encodeToString(it) }, r
                     Text("%02d".format(index + 1), color = Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 3.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(exercise.name, style = MaterialTheme.typography.titleMedium)
-                        Text(exerciseSummary(exercise), color = Lime)
+                        Text(exerciseSummary(exercise), color = Accent)
                         Text("Między seriami: ${exercise.restSeconds} s · Po ćwiczeniu: ${exercise.restAfter()} s", color = Muted, fontSize = 13.sp)
-                        if (exercise.group != null) Tag("Seria łączona", Ice)
-                        if (exercise.weighted && suggestion.weightGrams != null) Text("Następny ciężar: ${kilograms(suggestion.weightGrams)} kg${if (suggestion.increased) " ↑" else ""}", color = if (suggestion.increased) Lime else Muted, fontSize = 13.sp)
+                        if (exercise.group != null) Tag("Seria łączona", Info)
+                        Text("Obciążenie: ${exerciseLoadText(exercise.copy(weightGrams = suggestion.weightGrams))}${if (suggestion.increased && exercise.weighted) " ↑" else ""}",
+                            color = Info, fontSize = 13.sp)
+                        PreviousWorkoutSummary(exercise, history)
                         if (exercise.note.isNotBlank()) Text(exercise.note, color = Muted, style = MaterialTheme.typography.bodyMedium)
-                        if (exercise.alternativeName != null) Text("Zamiennie: ${exercise.alternativeName}", color = Ice, style = MaterialTheme.typography.bodyMedium)
+                        if (exercise.alternativeName != null) Text("Zamiennie: ${exercise.alternativeName}", color = Info, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
             }
@@ -172,7 +174,9 @@ val PlanSaver = Saver<WorkoutPlan, String>(save = { Json.encodeToString(it) }, r
                             suggestion.previous.isEmpty() -> "Ciężar zapisuje się po wpisaniu"
                             else -> "Podpowiedź z ostatniego treningu"
                         }) })
-                } else Tag(if (e.mode == ExerciseMode.TIME) "${e.seconds} sekund" else "Bez dodatkowego ciężaru", Ice)
+                } else Tag(if (e.mode == ExerciseMode.TIME) "${e.seconds} sekund" else "Bez dodatkowego ciężaru", Info)
+                Text("Obciążenie: ${exerciseLoadText(e)}", color = Info)
+                PreviousWorkoutSummary(e, history)
                 if (e.unilateral) Text("Ten sam ciężar i cel dla obu stron.", color = Muted, fontSize = 12.sp)
                 ExerciseRestSettings(e, enabled = !busy) { seconds, afterSeconds ->
                     draft = draft.copy(exercises = draft.exercises.map {
@@ -184,7 +188,7 @@ val PlanSaver = Saver<WorkoutPlan, String>(save = { Json.encodeToString(it) }, r
             }
         }
         WorkoutDurationSummary(duration)
-        if (missing > 0) Text("Uzupełnij ciężar: jeszcze $missing ${if (missing == 1) "ćwiczenie" else "ćwiczenia"}.", color = Orange)
+        if (missing > 0) Text("Uzupełnij ciężar: jeszcze $missing ${if (missing == 1) "ćwiczenie" else "ćwiczenia"}.", color = Warning)
         PrimaryButton(if (busy) "Zapisuję…" else "Zaczynam trening", enabled = !busy && missing == 0 && draft.exercises.isNotEmpty(), icon = Icons.Rounded.PlayArrow) { onStart(prepared) }
         Spacer(Modifier.height(20.dp))
     }

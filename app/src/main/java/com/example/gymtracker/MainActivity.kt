@@ -65,11 +65,11 @@ class MainActivity : ComponentActivity() {
         }
         Scaffold(containerColor = Ink, snackbarHost = { SnackbarHost(snackbar) }, bottomBar = {
             if (page in listOf("plans", "history", "settings") || page == "workout" && data.active == null) {
-                NavigationBar(containerColor = Ink, tonalElevation = 0.dp) {
+                NavigationBar(containerColor = Mantle, tonalElevation = 0.dp) {
                     listOf(Triple("plans", "Plany", Icons.Rounded.GridView), Triple("workout", "Trening", Icons.Rounded.Timer),
                         Triple("history", "Historia", Icons.Rounded.BarChart), Triple("settings", "Ustawienia", Icons.Rounded.Tune)).forEach { (route, label, icon) ->
                         NavigationBarItem(selected = page == route, onClick = { page = route }, icon = { Icon(icon, label) }, label = { Text(label) },
-                            colors = NavigationBarItemDefaults.colors(selectedIconColor = Lime, indicatorColor = CardColor, selectedTextColor = Lime, unselectedIconColor = Muted, unselectedTextColor = Muted))
+                            colors = NavigationBarItemDefaults.colors(selectedIconColor = Crust, indicatorColor = Accent, selectedTextColor = Accent, unselectedIconColor = Muted, unselectedTextColor = Muted))
                     }
                 }
             }

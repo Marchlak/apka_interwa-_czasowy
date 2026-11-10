@@ -37,10 +37,10 @@ import kotlinx.coroutines.delay
     val step = session.current ?: return
     val exercise = session.exercise() ?: return
     val rest = step.kind == StepKind.REST
-    val last = history.sortedByDescending { it.startedAt }.firstNotNullOfOrNull { s ->
-        s.steps.firstOrNull { it.kind == StepKind.WORK && s.exercise(it)?.exerciseId == exercise.exerciseId && it.set == step.set && it.side == step.side }
-            ?.let { s.results[it.id]?.takeIf { r -> r.status == ResultStatus.RECORDED } }
+    val previousExercise = remember(exercise.entryId, exercise.exerciseId, exercise.mode, history) {
+        ExerciseHistory.latest(exercise, history)
     }
+    val last = previousExercise?.result(step.set, step.side)?.takeIf { it.status == ResultStatus.RECORDED }
     var reps by rememberSaveable(step.id) { mutableIntStateOf(last?.reps ?: exercise.target(step.set)) }
     var finish by remember { mutableStateOf(false) }
     var manual by remember { mutableStateOf(false) }
@@ -66,12 +66,18 @@ import kotlinx.coroutines.delay
                         maxLines = if (landscape) 1 else 2, overflow = TextOverflow.Ellipsis)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(if (rest) if (session.isExerciseRest(step)) "Między ćwiczeniami" else "Między seriami"
-                            else "Seria ${step.set + 1} / ${exercise.sets}", color = Lime, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 1)
-                        if (step.side != Side.BOTH) Text("${sideLabel(step.side)} strona", color = Ice, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 1)
-                        if (exercise.group != null && !rest) Icon(Icons.Rounded.Link, "Seria łączona", tint = Orange, modifier = Modifier.size(16.dp))
+                            else "Seria ${step.set + 1} / ${exercise.sets}", color = Accent, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 1)
+                        if (step.side != Side.BOTH) Text("${sideLabel(step.side)} strona", color = Info, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 1)
+                        if (exercise.group != null && !rest) Icon(Icons.Rounded.Link, "Seria łączona", tint = Warning, modifier = Modifier.size(16.dp))
                     }
-                    Text(if (rest) "Przerwa: ${step.seconds} s" else "Serie: ${exercise.restSeconds} s · Po ćwiczeniu: ${exercise.restAfter()} s", color = Ice,
+                    Text(if (rest) "Przerwa: ${step.seconds} s" else "Serie: ${exercise.restSeconds} s · Po ćwiczeniu: ${exercise.restAfter()} s", color = Info,
                         fontSize = 12.sp, lineHeight = 16.sp, maxLines = 1, modifier = Modifier.testTag("rest-duration"))
+                    if (!rest) {
+                        if (!exercise.weighted) Text(exerciseLoadText(exercise), color = Info, fontSize = 12.sp, lineHeight = 16.sp)
+                        Text(previousSetText(previousExercise, step.set, step.side), color = Muted,
+                            fontSize = 12.sp, lineHeight = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.testTag("previous-workout-result"))
+                    }
                 }
                 IconButton({ details = true }) { Icon(Icons.Rounded.Info, "Szczegóły ćwiczenia", tint = Muted, modifier = Modifier.size(20.dp)) }
             }
@@ -94,7 +100,7 @@ import kotlinx.coroutines.delay
                     Row(Modifier.padding(start = 12.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("Poprzednia seria · ${previousExercise.name}", color = Muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(resultText(session.results[previousStep.id], previousExercise), color = White, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(resultText(session.results[previousStep.id], previousExercise), color = TextColor, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         if (previousExercise.mode == ExerciseMode.TIME && session.results[previousStep.id]?.status == ResultStatus.RECORDED) {
                             val increased = previousExercise.entryId in session.timeIncreases
@@ -103,7 +109,7 @@ import kotlinx.coroutines.delay
                                 Text(if (increased) "Cofnij +${previousExercise.incrementSeconds} s" else "+${previousExercise.incrementSeconds} s", fontSize = 12.sp)
                             }
                         }
-                        IconButton({ editStep = previousStep }) { Icon(Icons.Rounded.Edit, "Popraw poprzednią serię", Modifier.size(19.dp), tint = Ice) }
+                        IconButton({ editStep = previousStep }) { Icon(Icons.Rounded.Edit, "Popraw poprzednią serię", Modifier.size(19.dp), tint = Info) }
                     }
                 }
             }
@@ -118,10 +124,17 @@ import kotlinx.coroutines.delay
                             Text(nextExercise?.name.orEmpty(), style = MaterialTheme.typography.titleMedium, maxLines = 2,
                                 overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("upcoming-exercise"))
                         }
-                        Text("Seria ${nextStep.set + 1} ${sideLabel(nextStep.side)}", color = Lime, fontSize = 12.sp)
-                        nextExercise?.takeIf { it.weighted }?.weightGrams?.let { grams ->
-                            Text("Przygotuj ${kilograms(grams)} kg", color = Ice, fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.testTag("next-weight"))
+                        Text("Seria ${nextStep.set + 1} ${sideLabel(nextStep.side)}", color = Accent, fontSize = 12.sp)
+                        nextExercise?.let { upcomingExercise ->
+                            Text(if (upcomingExercise.weighted) "Przygotuj ${exerciseLoadText(upcomingExercise)}" else exerciseLoadText(upcomingExercise),
+                                color = Info, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                                modifier = Modifier.testTag("next-weight"))
+                            val previousNext = remember(upcomingExercise.entryId, upcomingExercise.exerciseId, upcomingExercise.mode, history) {
+                                ExerciseHistory.latest(upcomingExercise, history)
+                            }
+                            Text(previousSetText(previousNext, nextStep.set, nextStep.side), color = Muted,
+                                fontSize = 12.sp, lineHeight = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.testTag("next-previous-result"))
                         }
                     }
                 }
@@ -166,7 +179,7 @@ import kotlinx.coroutines.delay
                     Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Cofnij o jeden etap")
                 }
                 if (previousWork != null && !rest && (compact || landscape)) {
-                    IconButton({ editStep = previousWork }) { Icon(Icons.Rounded.Edit, "Popraw poprzednią serię", tint = Ice) }
+                    IconButton({ editStep = previousWork }) { Icon(Icons.Rounded.Edit, "Popraw poprzednią serię", tint = Info) }
                 }
                 IconButton(onHistory) { Icon(Icons.Rounded.EditNote, "Wyniki treningu") }
                 IconButton({ finish = true }) { Icon(Icons.Rounded.Close, "Zakończ trening", tint = Muted) }
@@ -247,7 +260,7 @@ import kotlinx.coroutines.delay
     onShorten: () -> Unit, onRestDuration: () -> Unit, onWeight: () -> Unit) {
     val countdown = rest || exercise.duration() > 0
     val small = !rest && exercise.mode == ExerciseMode.REPS
-    val fg = if (rest) Ink else White
+    val fg = if (rest) Ink else TextColor
     val timeText = clockText(if (countdown) ((remaining ?: 0) + 999) / 1000 else session.elapsed(now) / 1000)
     val label = when {
         session.paused -> "Pauza"
@@ -256,11 +269,11 @@ import kotlinx.coroutines.delay
         session.current?.transition == Transition.AUTO -> "Automatyczne przejście"
         else -> "Potwierdź po czasie"
     }
-    Surface(modifier.fillMaxWidth(), color = if (rest) Ice else CardColor, shape = RoundedCornerShape(18.dp)) {
+    Surface(modifier.fillMaxWidth(), color = if (rest) Info else CardColor, shape = RoundedCornerShape(18.dp)) {
         if (small) {
             Row(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(1f)) {
-                    Text(label, color = if (session.paused) Orange else Muted, fontSize = 11.sp, lineHeight = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(label, color = if (session.paused) Warning else Muted, fontSize = 11.sp, lineHeight = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     TimerDigits(timeText, 28f, fg, Modifier.fillMaxWidth().height(if (compact) 34.dp else 44.dp))
                 }
                 if (exercise.weighted) WeightControl(exercise, Modifier.weight(1f), onWeight)
@@ -309,9 +322,9 @@ import kotlinx.coroutines.delay
     TextButton(onClick, modifier.heightIn(min = 48.dp).testTag("workout-weight"), contentPadding = PaddingValues(horizontal = 4.dp)) {
         Column(Modifier.weight(1f)) {
             Text("Ciężar", color = Muted, fontSize = 11.sp, lineHeight = 14.sp)
-            Text("${kilograms(exercise.weightGrams)} kg", color = Lime, fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(exerciseLoadText(exercise), color = Accent, fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Icon(Icons.Rounded.Edit, "Zmień ciężar", Modifier.size(16.dp), tint = Lime)
+        Icon(Icons.Rounded.Edit, "Zmień ciężar", Modifier.size(16.dp), tint = Accent)
     }
 }
 
@@ -328,7 +341,7 @@ import kotlinx.coroutines.delay
                 }
                 IconButton({ onReps((reps - 1).coerceAtLeast(0)) }, enabled = reps > 0) { Icon(Icons.Rounded.Remove, "Mniej powtórzeń") }
                 TextButton(onManual, Modifier.width(64.dp).testTag("manual-reps"), contentPadding = PaddingValues(0.dp)) {
-                    Text(reps.toString(), color = Lime, fontSize = (if (reps >= 100) 20 else 28).sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text(reps.toString(), color = Accent, fontSize = (if (reps >= 100) 20 else 28).sp, fontWeight = FontWeight.Bold, maxLines = 1)
                     Icon(Icons.Rounded.Edit, "Wpisz powtórzenia", Modifier.padding(start = 3.dp).size(15.dp))
                 }
                 IconButton({ onReps((reps + 1).coerceAtMost(999)) }, enabled = reps < 999) { Icon(Icons.Rounded.Add, "Więcej powtórzeń") }
@@ -339,7 +352,7 @@ import kotlinx.coroutines.delay
                         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             row.forEach { number ->
                                 FilledTonalButton({ onReps(number) }, Modifier.weight(1f).fillMaxHeight().testTag("reps-$number"), shape = RoundedCornerShape(12.dp),
-                                    colors = ButtonDefaults.filledTonalButtonColors(containerColor = if (reps == number) Lime else CardColor, contentColor = if (reps == number) Ink else White),
+                                    colors = ButtonDefaults.filledTonalButtonColors(containerColor = if (reps == number) Accent else CardColor, contentColor = if (reps == number) Ink else TextColor),
                                     contentPadding = PaddingValues(2.dp)) { Text(number.toString(), fontSize = (if (compact) 16 else 20).sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
                             }
                         }

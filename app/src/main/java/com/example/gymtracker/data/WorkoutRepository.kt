@@ -76,6 +76,22 @@ class LocalWorkoutRepository(private val context: Context, private val scope: Co
                         seed.plans.forEachIndexed { index, plan -> dao.putPlan(PlanRow(plan.id, json.encodeToString(plan), index.toLong())) }
                         dao.putMetadata(MetadataRow("starter-v1", "imported"))
                     }
+                    // Apply the agreed rest schedule once to existing starter plans as well.
+                    // Match stable IDs; preserve user exercises, plan order and session snapshots.
+                    if (dao.metadata("starter-rests-v2") == null) {
+                        seed.plans.forEach { template ->
+                            val row = dao.plan(template.id) ?: return@forEach
+                            val saved = json.decodeFromString<WorkoutPlan>(row.content)
+                            val defaults = template.exercises.associateBy { it.entryId }
+                            val updated = saved.copy(exercises = saved.exercises.map { exercise ->
+                                defaults[exercise.entryId]?.let { rest ->
+                                    exercise.copy(restSeconds = rest.restSeconds, restAfterSeconds = rest.restAfter())
+                                } ?: exercise
+                            })
+                            if (updated != saved) dao.putPlan(row.copy(content = json.encodeToString(updated)))
+                        }
+                        dao.putMetadata(MetadataRow("starter-rests-v2", "imported"))
+                    }
                     dao.active()?.let { row ->
                         val old = json.decodeFromString<WorkoutSession>(row.content)
                         val recovered = WorkoutEngine.recover(old, SystemClock.elapsedRealtime(), boot)
