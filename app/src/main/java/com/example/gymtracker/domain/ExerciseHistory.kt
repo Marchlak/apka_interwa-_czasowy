@@ -7,16 +7,21 @@ data class PreviousExercise(val session: WorkoutSession, val exercise: Exercise,
 }
 
 object ExerciseHistory {
-    fun latest(exercise: Exercise, history: List<WorkoutSession>): PreviousExercise? = history.asSequence()
+    fun latest(exercise: Exercise, history: List<WorkoutSession>, requireRecordedResult: Boolean = false): PreviousExercise? = history.asSequence()
         .filter { !it.active }
         .sortedByDescending { it.startedAt }
         .mapNotNull { session ->
-            val matching = session.plan.exercises.filter { it.exerciseId == exercise.exerciseId && it.mode == exercise.mode }
-            val previous = matching.firstOrNull { it.entryId == exercise.entryId && hasWork(session, it) }
-                ?: matching.firstOrNull { hasWork(session, it) } ?: return@mapNotNull null
+            val matching = session.plan.exercises.filter {
+                it.exerciseId == exercise.exerciseId && it.mode == exercise.mode && hasWork(session, it, requireRecordedResult)
+            }
+            val previous = matching.firstOrNull { it.entryId == exercise.entryId }
+                ?: matching.firstOrNull() ?: return@mapNotNull null
             PreviousExercise(session, previous, session.steps.filter { it.kind == StepKind.WORK && it.entryId == previous.entryId })
         }.firstOrNull()
 
-    private fun hasWork(session: WorkoutSession, exercise: Exercise): Boolean =
-        session.steps.any { it.kind == StepKind.WORK && it.entryId == exercise.entryId }
+    private fun hasWork(session: WorkoutSession, exercise: Exercise, requireRecordedResult: Boolean): Boolean =
+        session.steps.any {
+            it.kind == StepKind.WORK && it.entryId == exercise.entryId &&
+                (!requireRecordedResult || session.results[it.id]?.status == ResultStatus.RECORDED)
+        }
 }

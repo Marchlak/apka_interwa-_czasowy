@@ -1,6 +1,8 @@
 package com.example.gymtracker
 
+import androidx.compose.ui.text.font.FontWeight
 import com.example.gymtracker.domain.*
+import com.example.gymtracker.ui.previousSeriesText
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -33,8 +35,35 @@ class ExerciseHistoryTest {
         assertEquals(11, previous.result(1, Side.LEFT)?.reps)
         assertEquals(12, previous.result(1, Side.RIGHT)?.reps)
         assertEquals(20000, previous.result(1, Side.RIGHT)?.weightGrams)
+        val rightSide = previousSeriesText(previous, previous.step(1, Side.RIGHT)!!)
+        val bold = rightSide.spanStyles.single()
+        assertEquals(FontWeight.Bold, bold.item.fontWeight)
+        assertEquals("P: 12 powt. · 20 kg", rightSide.text.substring(bold.start, bold.end))
+        assertTrue(rightSide.text.contains("2. L: 11 powt. · 20 kg  /  P: 12 powt. · 20 kg"))
         assertNull(previous.result(0, Side.BOTH))
         assertNull(previous.result(2, Side.LEFT))
+    }
+
+    @Test fun `history highlights the corresponding set even when every repetition count matches`() {
+        val bilateral = exercise.copy(unilateral = false)
+        val session = finished(bilateral, exercise.copy(entryId = newId()))
+        val previous = ExerciseHistory.latest(bilateral, listOf(session))!!
+        val equalReps = previous.copy(session = session.copy(results = session.results.mapValues { it.value.copy(reps = 8) }))
+        for ((index, step) in previous.steps.withIndex()) {
+            val line = previousSeriesText(equalReps, step)
+            assertTrue(line.text.endsWith("8 / 8 powt. · 20 kg"))
+            val bold = line.spanStyles.single()
+            assertEquals(FontWeight.Bold, bold.item.fontWeight)
+            assertEquals(line.text.indexOf("8 / 8") + index * 4, bold.start)
+            assertEquals("8", line.text.substring(bold.start, bold.end))
+        }
+        val extraSet = previous.steps.last().copy(set = 2)
+        assertTrue(previousSeriesText(equalReps, extraSet).spanStyles.isEmpty())
+
+        val second = previous.steps.last()
+        val skipped = session.results.getValue(second.id).copy(status = ResultStatus.SKIPPED)
+        val partial = previous.copy(session = session.copy(results = session.results + (second.id to skipped)))
+        assertTrue(previousSeriesText(partial, second).text.endsWith("1. 1 powt. · 20 kg  •  2. Pominięto"))
     }
 
     @Test fun `missing result in latest session never borrows an older result`() {
@@ -44,6 +73,13 @@ class ExerciseHistoryTest {
         assertEquals(latest.id, previous.session.id)
         assertNotNull(previous.step(0, Side.LEFT))
         assertNull(previous.result(0, Side.LEFT))
+    }
+    @Test fun `last performed exercise skips sessions without any recorded series`() {
+        val older = finished(exercise)
+        val latest = finished(exercise, at = 20000).copy(results = emptyMap())
+        val previous = ExerciseHistory.latest(exercise, listOf(older, latest), requireRecordedResult = true)
+        assertEquals(older.id, previous?.session?.id)
+        assertNull(ExerciseHistory.latest(exercise, listOf(latest), requireRecordedResult = true))
     }
 
     @Test fun `skipped result is retained instead of being replaced by an older recorded result`() {

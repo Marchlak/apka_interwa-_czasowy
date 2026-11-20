@@ -13,7 +13,7 @@ object WorkoutEngine {
                 members.forEach { exercise ->
                     val sides = if (exercise.unilateral) listOf(Side.LEFT, Side.RIGHT) else listOf(Side.BOTH)
                     sides.forEach { side ->
-                        add(Step(entryId = exercise.entryId, set = round, side = side, seconds = exercise.duration(), transition = exercise.workTransition))
+                        add(Step(entryId = exercise.entryId, set = round, side = side, seconds = exercise.duration(), transition = exercise.effectiveWorkTransition))
                     }
                 }
                 val last = members.last()
@@ -44,14 +44,24 @@ object WorkoutEngine {
             index++
         }
         val step = session.steps.getOrNull(index)
-        return session.copy(index = index, paused = false, waiting = false, remainingMs = null,
-            stageStartedMs = mono, elapsedBeforeMs = 0, deadlineMs = step?.seconds?.takeIf { it > 0 }?.let { mono + it * 1000L },
+        val awaitingStart = step?.kind == StepKind.WORK && session.exercise(step)?.mode == ExerciseMode.TIME
+        val durationMs = step?.seconds?.takeIf { it > 0 }?.times(1000L)
+        return session.copy(index = index, paused = false, waiting = false, awaitingStart = awaitingStart,
+            remainingMs = if (awaitingStart) durationMs else null,
+            stageStartedMs = mono, elapsedBeforeMs = 0, deadlineMs = if (awaitingStart) null else durationMs?.plus(mono),
             finishedAt = if (step == null) wall else null, revision = session.revision + 1,
             previousWorkIndices = if (startIndex > session.index && session.current?.kind == StepKind.WORK)
                 workHistory(session) + session.index else session.previousWorkIndices,
             previousStepIndices = if (startIndex > session.index &&
                 session.current?.let { it.kind != StepKind.REST || it.seconds > 0 } == true)
                 stepHistory(session) + session.index else stepHistory(session))
+    }
+
+    fun startTimer(s: WorkoutSession, mono: Long): WorkoutSession {
+        if (!s.active || !s.awaitingStart) return s
+        val duration = s.current?.seconds ?: return s
+        return s.copy(awaitingStart = false, paused = false, remainingMs = null, deadlineMs = mono + duration * 1000L,
+            stageStartedMs = mono, elapsedBeforeMs = 0, revision = s.revision + 1)
     }
 
     fun tick(s: WorkoutSession, wall: Long, mono: Long): WorkoutSession {
@@ -64,7 +74,7 @@ object WorkoutEngine {
     }
 
     fun complete(s: WorkoutSession, wall: Long, mono: Long, reps: Int? = null, seconds: Int? = null, omit: Boolean = false): WorkoutSession {
-        if (!s.active || s.paused) return s
+        if (!s.active || s.paused || (s.awaitingStart && !omit)) return s
         val step = s.current ?: return s
         if (step.kind == StepKind.REST) return enter(s, s.index + 1, wall, mono)
         val exercise = s.exercise() ?: return s
@@ -78,7 +88,7 @@ object WorkoutEngine {
     }
 
     fun pause(s: WorkoutSession, mono: Long): WorkoutSession {
-        if (!s.active || s.waiting) return s
+        if (!s.active || s.waiting || s.awaitingStart) return s
         return if (!s.paused) s.copy(paused = true, remainingMs = s.remaining(mono), deadlineMs = null,
             elapsedBeforeMs = s.elapsed(mono), revision = s.revision + 1)
         else s.copy(paused = false, deadlineMs = s.remainingMs?.let { mono + it }, remainingMs = null,
@@ -86,8 +96,21 @@ object WorkoutEngine {
     }
 
     fun recover(s: WorkoutSession, mono: Long, boot: String): WorkoutSession {
-        if (!s.active || s.bootId == boot) return s
-        return s.copy(paused = true, waiting = false, deadlineMs = null, remainingMs = s.current?.seconds?.takeIf { it > 0 }?.times(1000L),
+        if (!s.active) return s
+        val steps = s.steps.map { step ->
+            if (step.kind == StepKind.WORK && step.transition == Transition.CONFIRM && s.exercise(step)?.isWarmup == true) {
+                step.copy(transition = Transition.AUTO)
+            } else step
+        }
+        val waitingWarmup = s.waiting && steps.getOrNull(s.index) != s.current
+        if (s.bootId == boot) {
+            if (steps == s.steps) return s
+            return s.copy(steps = steps, waiting = s.waiting && !waitingWarmup,
+                deadlineMs = if (waitingWarmup) mono else s.deadlineMs,
+                remainingMs = if (waitingWarmup) null else s.remainingMs, revision = s.revision + 1)
+        }
+        return s.copy(steps = steps, paused = !s.awaitingStart, waiting = false, deadlineMs = null,
+            remainingMs = s.current?.seconds?.takeIf { it > 0 }?.times(1000L),
             stageStartedMs = mono, elapsedBeforeMs = 0, bootId = boot, revision = s.revision + 1)
     }
 
@@ -211,7 +234,7 @@ object WorkoutEngine {
         val missing = s.steps.filter { it.kind == StepKind.WORK && it.id !in s.results }.associate {
             it.id to SetResult(it.id, ResultStatus.MISSING, weightGrams = s.exercise(it)?.weightGrams, savedAt = wall)
         }
-        return s.copy(results = s.results + missing, finishedAt = wall, deadlineMs = null, paused = false, revision = s.revision + 1)
+        return s.copy(results = s.results + missing, finishedAt = wall, deadlineMs = null, paused = false, awaitingStart = false, revision = s.revision + 1)
     }
 
     fun editResult(s: WorkoutSession, stepId: String, reps: Int?, seconds: Int?, grams: Int?, wall: Long): WorkoutSession {

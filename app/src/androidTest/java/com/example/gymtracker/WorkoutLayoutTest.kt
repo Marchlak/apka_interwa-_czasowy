@@ -21,6 +21,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.example.gymtracker.domain.*
 import com.example.gymtracker.ui.GymTheme
 import com.example.gymtracker.ui.WorkoutScreen
+import com.example.gymtracker.ui.dateText
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -36,7 +37,7 @@ class WorkoutLayoutTest {
     private val warmup = Exercise(name = "Deska bokiem", mode = ExerciseMode.TIME, weighted = false, sets = 1, restSeconds = 0)
     private fun start(vararg exercises: Exercise) = WorkoutEngine.start(WorkoutPlan(name = "Trening", exercises = exercises.toList()),
         System.currentTimeMillis(), SystemClock.elapsedRealtime(), "test")
-    private fun complete(session: WorkoutSession) = WorkoutEngine.complete(session, System.currentTimeMillis(), SystemClock.elapsedRealtime(), reps = 8, seconds = 30)
+    private fun complete(session: WorkoutSession) = WorkoutEngine.complete(WorkoutEngine.startTimer(session, SystemClock.elapsedRealtime()), System.currentTimeMillis(), SystemClock.elapsedRealtime(), reps = 8, seconds = 30)
     private fun workSession() = complete(start(warmup, exercise))
 
     private fun visible(tag: String, minHeight: Int = 0) {
@@ -84,12 +85,18 @@ class WorkoutLayoutTest {
             compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).assertCountEquals(0)
             visible("complete-step", 48)
             visible("previous-step", 48)
-            visible("rest-duration")
             if (name == "reps" || name == "rest") compose.onNodeWithTag("previous-step").assertIsEnabled()
             else compose.onNodeWithTag("previous-step").assertIsNotEnabled()
             visible("countdown", 20)
             compose.onNodeWithContentDescription("Wyniki treningu").assertIsDisplayed()
-            compose.onNodeWithContentDescription("Szczegóły ćwiczenia").assertIsDisplayed()
+            val details = compose.onNodeWithContentDescription("Szczegóły ćwiczenia")
+            if (name == "rest") {
+                compose.onNodeWithText("Przerwa").assertIsDisplayed()
+                compose.onNodeWithText("Przerwa:", substring = true).assertDoesNotExist()
+                compose.onNodeWithText("Między seriami").assertDoesNotExist()
+                compose.onNodeWithText("Między ćwiczeniami").assertDoesNotExist()
+                details.assertDoesNotExist()
+            } else details.assertIsDisplayed()
             if (name != "rest") {
                 visible("omit-result", 48)
                 visible("skip-exercise", 48)
@@ -119,7 +126,7 @@ class WorkoutLayoutTest {
                 visible("edit-rest-duration", 48)
                 visible("next-weight")
                 compose.onNodeWithText("Przygotuj 20 kg").assertIsDisplayed()
-                visible("increase-time")
+                compose.onNodeWithTag("increase-time").assertDoesNotExist()
                 compose.onNodeWithTag("extend-rest").assertIsDisplayed()
                 compose.onNodeWithContentDescription("Popraw poprzednią serię").assertIsDisplayed()
             }
@@ -130,6 +137,47 @@ class WorkoutLayoutTest {
     @Test fun compactPortraitWithLargeText() = verifyLayout(328, 584, 1.3f, "compact")
     @Test fun regularPortrait() = verifyLayout(379, 850, 1f, "portrait")
     @Test fun landscape() = verifyLayout(608, 304, 1f, "landscape")
+
+    @Test fun warmupPreviewShowsLastWorkoutDateAndIndividualSeries() {
+        val next = Exercise(name = "Wyciskanie sztangi", sets = 2, weightGrams = 30_000, restSeconds = 0)
+        val past = start(next)
+        val first = WorkoutEngine.complete(past, past.startedAt + 1000, past.stageStartedMs + 1000, reps = 10)
+        val adjusted = WorkoutEngine.setWeight(first, next.entryId, 32_500)
+        val history = WorkoutEngine.complete(adjusted, past.startedAt + 2000, past.stageStartedMs + 2000, reps = 8)
+        val session = start(warmup.copy(name = "Rozgrzewka"), next)
+        compose.setContent {
+            GymTheme {
+                Surface(Modifier.requiredSize(328.dp, 584.dp)) {
+                    WorkoutScreen(session, listOf(history), false, {}, {}, {})
+                }
+            }
+        }
+        compose.onNodeWithText("Ostatni trening · ${dateText(past.startedAt, "d MMM yyyy")}").assertIsDisplayed()
+        compose.onNodeWithText("1. 10 powt. · 30 kg").assertIsDisplayed()
+        compose.onNodeWithText("2. 8 powt. · 32,5 kg").assertIsDisplayed()
+        visible("countdown", 20)
+        visible("complete-step", 48)
+    }
+
+    @Test fun supersetShowsBothGoalsAndEachTimedSideWaitsForStart() {
+        val first = warmup.copy(name = "Deska", group = "para", seconds = 60, unilateral = true)
+        val second = exercise.copy(name = "Uginanie", group = "para", sets = 1, unilateral = false)
+        val current = mutableStateOf(start(first, second))
+        compose.setContent {
+            GymTheme {
+                WorkoutScreen(current.value, emptyList(), false, { current.value = it(current.value) }, {}, {})
+            }
+        }
+        compose.onNodeWithText("Teraz: Deska · 60 s / strona").assertIsDisplayed()
+        compose.onNodeWithText("Uginanie · 8 powt. · 20 kg").assertIsDisplayed()
+        repeat(2) {
+            compose.onNodeWithText("Start").assertIsDisplayed().performClick()
+            compose.runOnIdle { assertNotNull(current.value.deadlineMs) }
+            compose.onNodeWithText("Zapisz czas").performClick()
+        }
+        compose.onNodeWithText("Teraz: Uginanie · 8 powt. · 20 kg").assertIsDisplayed()
+        compose.onNodeWithText("Deska · 60 s / strona").assertIsDisplayed()
+    }
 
     @Test fun skipsOnlyAfterHoldingAndReturnsToSkippedSeries() {
         val initial = start(exercise, warmup)
@@ -288,9 +336,9 @@ class WorkoutLayoutTest {
         val deadline = current.value.deadlineMs!!
         compose.onNodeWithTag("extend-rest").performClick()
         compose.runOnIdle { assertEquals(deadline + 30000, current.value.deadlineMs) }
-        compose.onNodeWithTag("rest-duration").assertTextEquals("Przerwa: 150 s")
+        compose.runOnIdle { assertEquals(150, current.value.current!!.seconds) }
         compose.onNodeWithTag("shorten-rest").performClick()
-        compose.onNodeWithTag("rest-duration").assertTextEquals("Przerwa: 120 s")
+        compose.runOnIdle { assertEquals(120, current.value.current!!.seconds) }
         compose.onNodeWithTag("complete-step").performClick()
         compose.runOnIdle { assertEquals(StepKind.WORK, current.value.current!!.kind) }
     }

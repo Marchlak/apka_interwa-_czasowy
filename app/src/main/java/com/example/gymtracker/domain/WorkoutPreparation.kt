@@ -13,6 +13,12 @@ object WorkoutPreparation {
     const val REP_SET_ESTIMATE_SECONDS = 45
     const val CHECKLIST_ESTIMATE_SECONDS = 60
 
+    fun prepare(plan: WorkoutPlan, history: List<WorkoutSession>, weights: Map<String, PreparedWeight>): WorkoutPlan =
+        plan.copy(exercises = plan.exercises.map { exercise ->
+            val suggestion = Progression.suggest(exercise, history, weights[exercise.exerciseId])
+            exercise.copy(weightGrams = suggestion.weightGrams, seconds = suggestion.seconds)
+        })
+
     fun estimate(plan: WorkoutPlan): WorkoutDuration {
         var work = 0L
         var rest = 0L

@@ -40,6 +40,8 @@ data class Exercise(
     val alternativeId: String? = null,
     val alternativeWeighted: Boolean = false,
 ) {
+    val isWarmup: Boolean get() = mode == ExerciseMode.TIME && name.trim().equals("Rozgrzewka", ignoreCase = true)
+    val effectiveWorkTransition: Transition get() = if (isWarmup) Transition.AUTO else workTransition
     fun restAfter(): Int = restAfterSeconds ?: restSeconds
     fun target(set: Int): Int = targets.getOrElse(set) { targets.lastOrNull() ?: 8 }
     fun duration(): Int = when (mode) {
@@ -53,7 +55,19 @@ data class Exercise(
 data class WorkoutPlan(
     val id: String = newId(), val name: String = "Mój trening", val subtitle: String = "Plan własny",
     val note: String = "", val exercises: List<Exercise> = emptyList(), val updatedAt: Long = 0,
-)
+) {
+    val missingWeights: Int get() = exercises.count { it.weighted && it.weightGrams == null }
+
+    fun linkedExercises(entry: Exercise): List<Exercise> {
+        val group = entry.group ?: return emptyList()
+        val index = exercises.indexOfFirst { it.entryId == entry.entryId }
+        if (index < 0) return emptyList()
+        var start = index
+        while (start > 0 && exercises[start - 1].group == group) start--
+        val members = exercises.drop(start).takeWhile { it.group == group }
+        return if (members.size > 1) members else emptyList()
+    }
+}
 
 @Serializable
 data class Step(
@@ -79,6 +93,7 @@ data class WorkoutSession(
     val bootId: String = "", val revision: Long = 0,
     val previousWorkIndices: List<Int> = emptyList(),
     val previousStepIndices: List<Int>? = null,
+    val awaitingStart: Boolean = false,
 ) {
     val current: Step? get() = steps.getOrNull(index)
     val active: Boolean get() = finishedAt == null
@@ -89,8 +104,8 @@ data class WorkoutSession(
         return next != null &&
             next.entryId !in step.groupEntries.ifEmpty { listOf(step.entryId) }
     }
-    fun remaining(now: Long): Long? = if (paused || waiting) remainingMs else deadlineMs?.let { (it - now).coerceAtLeast(0) }
-    fun elapsed(now: Long): Long = elapsedBeforeMs + if (paused || waiting) 0 else (now - stageStartedMs).coerceAtLeast(0)
+    fun remaining(now: Long): Long? = if (paused || waiting || awaitingStart) remainingMs else deadlineMs?.let { (it - now).coerceAtLeast(0) }
+    fun elapsed(now: Long): Long = elapsedBeforeMs + if (paused || waiting || awaitingStart) 0 else (now - stageStartedMs).coerceAtLeast(0)
 }
 
 @Serializable data class PreparedWeight(val weightGrams: Int, val updatedAt: Long)

@@ -47,7 +47,25 @@ class MainActivity : ComponentActivity() {
         val plan = data.plans.find { it.id == planId }
         fun run(block: suspend () -> Unit) {
             if (busy) return
-            scope.launch { busy = true; try { block() } catch (e: Exception) { snackbar.showSnackbar(e.localizedMessage ?: "Nie udało się zapisać. Spróbuj ponownie.") } finally { busy = false } }
+            busy = true
+            scope.launch { try { block() } catch (e: Exception) { snackbar.showSnackbar(e.localizedMessage ?: "Nie udało się zapisać. Spróbuj ponownie.") } finally { busy = false } }
+        }
+        fun startWorkout(prepared: WorkoutPlan) {
+            run {
+                val session = app.repository.start(prepared)
+                sessionId = session.id
+                if (Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                WorkoutService.start(this@MainActivity)
+                page = "workout"
+            }
+        }
+        fun openWorkout(prepared: WorkoutPlan) {
+            planId = prepared.id
+            when {
+                data.active != null -> page = "workout"
+                prepared.missingWeights > 0 -> page = "setup"
+                else -> startWorkout(prepared)
+            }
         }
         fun back() { page = when (page) { "setup", "editor" -> if (planId == null) "plans" else "plan"; "detail" -> "history"; else -> "plans" } }
         BackHandler(page !in listOf("plans", "workout")) { back() }
@@ -79,23 +97,17 @@ class MainActivity : ComponentActivity() {
                     Spacer(Modifier.height(60.dp)); Text(data.error ?: "Ładowanie planów…")
                     if (data.error == null) CircularProgressIndicator(Modifier.padding(top = 20.dp))
                 } else when (page) {
-                    "plans" -> PlansScreen(data, busy, onPlan = { planId = it.id; page = "plan" }, onResume = { page = "workout" },
+                    "plans" -> PlansScreen(data, busy, onPlan = { planId = it.id; page = "plan" }, onStart = ::openWorkout, onResume = { page = "workout" },
                         onFinish = { id -> run { app.repository.change(id, null) { WorkoutEngine.finish(it, System.currentTimeMillis()) } } },
                         onNew = { planId = null; editingPlan = WorkoutPlan(); page = "editor" })
-                    "plan" -> if (plan != null) PlanScreen(plan, data.history, data.preparedWeights, onBack = { page = "plans" },
-                        onStart = { page = if (data.active != null) "workout" else "setup" },
+                    "plan" -> if (plan != null) PlanScreen(plan, data.history, data.preparedWeights, busy = busy, active = data.active != null, onBack = { page = "plans" },
+                        onStart = ::openWorkout, onSetup = { page = "setup" },
                         onEdit = { editingPlan = plan; page = "editor" },
                         onCopy = { run { val copied = plan.copy(id = newId(), name = plan.name + " · kopia", exercises = plan.exercises.map { it.copy(entryId = newId()) }); app.repository.savePlan(copied); planId = copied.id } },
                         onDelete = { run { app.repository.deletePlan(plan.id); page = "plans" } }) else Text("Nie znaleziono planu")
                     "setup" -> if (plan != null) SetupScreen(plan, data.history, data.preparedWeights, busy,
                         onRestChange = { entryId, seconds, afterSeconds -> run { app.repository.setExerciseRests(plan.id, entryId, seconds, afterSeconds) } },
-                        onWeightChange = { exerciseId, grams -> app.repository.rememberWeight(exerciseId, grams) }, onBack = ::back, onStart = { prepared -> run {
-                        val session = app.repository.start(prepared)
-                        sessionId = session.id
-                        if (Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        WorkoutService.start(this@MainActivity)
-                        page = "workout"
-                    } })
+                        onWeightChange = { exerciseId, grams -> app.repository.rememberWeight(exerciseId, grams) }, onBack = ::back, onStart = ::startWorkout)
                     "editor" -> editingPlan?.let { EditorScreen(it, onBack = ::back, onSave = { updated -> run { app.repository.savePlan(updated); planId = updated.id; page = "plan" } }, busy = busy) }
                     "workout" -> data.active?.let { session -> WorkoutScreen(session, data.history, busy,
                         onChange = { transform -> run { app.repository.change(session.id, session.revision, transform) } },

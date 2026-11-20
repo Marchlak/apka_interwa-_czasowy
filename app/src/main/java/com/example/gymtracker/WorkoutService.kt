@@ -88,6 +88,7 @@ class WorkoutService : Service() {
         if (id != null && revision != null && revision >= 0) scope.launch {
             app.repository.change(id, revision) { session ->
                 when (intent.action) {
+                    START_TIMER -> WorkoutEngine.startTimer(session, SystemClock.elapsedRealtime())
                     PAUSE -> WorkoutEngine.pause(session, SystemClock.elapsedRealtime())
                     NEXT -> if (session.current?.kind == StepKind.REST) WorkoutEngine.complete(session, System.currentTimeMillis(), SystemClock.elapsedRealtime()) else session
                     else -> session
@@ -106,7 +107,8 @@ class WorkoutService : Service() {
         val builder = NotificationCompat.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title).setContentText(text).setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true)
             .setCategory(NotificationCompat.CATEGORY_WORKOUT).setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-        if (s != null && !s.waiting) builder.addAction(0, if (s.paused) "Wznów" else "Pauza", action(s, PAUSE, 1))
+        if (s?.awaitingStart == true) builder.addAction(0, "Start", action(s, START_TIMER, 3))
+        else if (s != null && !s.waiting) builder.addAction(0, if (s.paused) "Wznów" else "Pauza", action(s, PAUSE, 1))
         if (s != null && step?.kind == StepKind.REST && !s.paused) builder.addAction(0, "Zakończ przerwę", action(s, NEXT, 2))
         return builder.build()
     }
@@ -151,6 +153,7 @@ class WorkoutService : Service() {
     companion object {
         private const val CHANNEL = "active_workout"
         private const val NOTIFICATION = 41
+        private const val START_TIMER = "gym.startTimer"
         private const val PAUSE = "gym.pause"
         private const val NEXT = "gym.next"
         fun start(context: Context) { ContextCompat.startForegroundService(context, Intent(context, WorkoutService::class.java)) }

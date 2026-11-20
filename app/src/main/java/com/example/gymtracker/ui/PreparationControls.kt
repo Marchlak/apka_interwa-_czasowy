@@ -50,18 +50,15 @@ import com.example.gymtracker.domain.*
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (exerciseName.isNotBlank()) Text(exerciseName, color = Accent)
             OutlinedTextField(value, { value = it }, Modifier.fillMaxWidth().testTag("$tagPrefix-seconds"),
-                label = { Text("Pełna długość przerwy (s)") }, singleLine = true,
+                label = { Text("Czas (s)") }, singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), isError = parsed == null,
-                supportingText = { Text("0–3600 s · 0 = bez przerwy") })
+                supportingText = if (parsed == null) { { Text("Wpisz liczbę od 0 do 3600.") } } else null)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedButton({ value = ((parsed ?: seconds) - 5).coerceAtLeast(0).toString() },
                     Modifier.weight(1f).testTag("decrease-rest-duration"), enabled = !busy) { Text("−5 s") }
                 OutlinedButton({ value = ((parsed ?: seconds) + 5).coerceAtMost(3600).toString() },
                     Modifier.weight(1f).testTag("increase-rest-duration"), enabled = !busy) { Text("+5 s") }
             }
-            Text(if (betweenExercises) "Dotyczy przerwy po tym ćwiczeniu w tym planie."
-                else "Dotyczy przerw między seriami tego ćwiczenia w tym planie.")
-            if (duringWorkout) Text("Zapiszesz czas także na kolejne treningi. Miniony czas tej przerwy zostaje odliczony.", color = Muted)
         }
     }, confirmButton = {
         TextButton({ parsed?.let(onSave) }, enabled = !busy && parsed != null,

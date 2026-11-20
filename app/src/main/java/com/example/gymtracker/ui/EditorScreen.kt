@@ -126,7 +126,7 @@ private val ExerciseSaver = Saver<Exercise, String>(save = { Json.encodeToString
                 }
                 HorizontalDivider(color = Edge)
                 Text("Przejścia między etapami", style = MaterialTheme.typography.titleLarge)
-                if (e.mode == ExerciseMode.TIME) SettingRow("Potwierdź koniec ćwiczenia", value = e.workTransition == Transition.CONFIRM) {
+                if (e.mode == ExerciseMode.TIME && !e.isWarmup) SettingRow("Potwierdź koniec ćwiczenia", value = e.workTransition == Transition.CONFIRM) {
                     e = e.copy(workTransition = if (it) Transition.CONFIRM else Transition.AUTO)
                 }
                 NumericField("Przerwa między seriami (s), 0 = bez przerwy", rest, { rest = it })

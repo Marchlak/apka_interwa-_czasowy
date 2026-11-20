@@ -30,7 +30,7 @@ import java.util.Calendar
 val NullablePlanSaver = Saver<WorkoutPlan?, String>(save = { it?.let { plan -> Json.encodeToString(plan) } ?: "" }, restore = { if (it.isEmpty()) null else Json.decodeFromString(it) })
 val PlanSaver = Saver<WorkoutPlan, String>(save = { Json.encodeToString(it) }, restore = { Json.decodeFromString(it) })
 
-@Composable fun PlansScreen(data: AppData, busy: Boolean, onPlan: (WorkoutPlan) -> Unit, onResume: () -> Unit,
+@Composable fun PlansScreen(data: AppData, busy: Boolean, onPlan: (WorkoutPlan) -> Unit, onStart: (WorkoutPlan) -> Unit, onResume: () -> Unit,
     onFinish: (String) -> Unit, onNew: () -> Unit) {
     val active = data.active
     var finish by rememberSaveable(active?.id) { mutableStateOf(false) }
@@ -57,17 +57,20 @@ val PlanSaver = Saver<WorkoutPlan, String>(save = { Json.encodeToString(it) }, r
                 }
             }
         } else if (recommended != null) {
+            val prepared = remember(recommended, data.history, data.preparedWeights) {
+                WorkoutPreparation.prepare(recommended, data.history, data.preparedWeights)
+            }
             Panel(color = Accent, modifier = Modifier.fillMaxWidth()) {
                 Text(recommended.name, style = MaterialTheme.typography.headlineLarge, color = Ink)
-                Text("${recommended.exercises.count { it.mode != ExerciseMode.NOTE && it.name != "Rozgrzewka" }} ćwiczeń", color = Ink, style = MaterialTheme.typography.bodyMedium)
-                Button({ onPlan(recommended) }, Modifier.fillMaxWidth().height(52.dp), colors = ButtonDefaults.buttonColors(containerColor = Ink, contentColor = Accent), shape = RoundedCornerShape(16.dp)) {
-                    Text("Przygotuj trening", Modifier.weight(1f)); Icon(Icons.AutoMirrored.Rounded.ArrowForward, null)
+                Text("${recommended.exercises.count { it.mode != ExerciseMode.NOTE && !it.isWarmup }} ćwiczeń", color = Ink, style = MaterialTheme.typography.bodyMedium)
+                Button({ onStart(prepared) }, Modifier.fillMaxWidth().height(52.dp), enabled = !busy && prepared.exercises.isNotEmpty(), colors = ButtonDefaults.buttonColors(containerColor = Ink, contentColor = Accent), shape = RoundedCornerShape(16.dp)) {
+                    Text(startLabel(prepared), Modifier.weight(1f)); Icon(Icons.AutoMirrored.Rounded.ArrowForward, null)
                 }
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Panel(Modifier.weight(1f)) { Text("${data.history.size}", fontSize = 28.sp, fontWeight = FontWeight.Bold); Eyebrow("Treningów") }
-            Panel(Modifier.weight(1f)) { Text("${data.history.sumOf { s -> s.results.values.count { it.status == ResultStatus.RECORDED } }}", fontSize = 28.sp, fontWeight = FontWeight.Bold); Eyebrow("Zapisów serii") }
+        Panel(Modifier.fillMaxWidth()) {
+            Text("${data.history.size}", fontSize = 28.sp, fontWeight = FontWeight.Bold)
+            Eyebrow("Treningów")
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Plany", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
@@ -95,15 +98,22 @@ val PlanSaver = Saver<WorkoutPlan, String>(save = { Json.encodeToString(it) }, r
     })
 }
 
+private fun startLabel(plan: WorkoutPlan) = if (plan.missingWeights == 0) "Rozpocznij trening" else "Uzupełnij ciężary"
+
 @OptIn(ExperimentalLayoutApi::class)
-@Composable fun PlanScreen(plan: WorkoutPlan, history: List<WorkoutSession>, preparedWeights: Map<String, PreparedWeight>, onBack: () -> Unit, onStart: () -> Unit, onEdit: () -> Unit, onCopy: () -> Unit, onDelete: () -> Unit) {
+@Composable fun PlanScreen(plan: WorkoutPlan, history: List<WorkoutSession>, preparedWeights: Map<String, PreparedWeight>, busy: Boolean, active: Boolean, onBack: () -> Unit, onStart: (WorkoutPlan) -> Unit, onSetup: () -> Unit, onEdit: () -> Unit, onCopy: () -> Unit, onDelete: () -> Unit) {
     var delete by remember { mutableStateOf(false) }
+    val prepared = remember(plan, history, preparedWeights) { WorkoutPreparation.prepare(plan, history, preparedWeights) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Spacer(Modifier.height(6.dp))
         PageHeader(plan.name, plan.subtitle, onBack) { IconButton(onEdit) { Icon(Icons.Rounded.Edit, "Edytuj plan") } }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Tag("${plan.exercises.size} pozycji"); Tag("${plan.exercises.sumOf { it.sets }} serii", Info) }
         if (plan.note.isNotBlank()) Text(plan.note, color = Muted)
-        PrimaryButton("Przygotuj ciężary i zacznij", onClick = onStart)
+        PrimaryButton(if (active) "Wróć do treningu" else startLabel(prepared),
+            enabled = !busy && (active || prepared.exercises.isNotEmpty())) { onStart(prepared) }
+        if (!active && prepared.exercises.isNotEmpty() && prepared.missingWeights == 0) {
+            TextButton(onClick = onSetup, enabled = !busy) { Text("Dostosuj trening") }
+        }
         plan.exercises.forEachIndexed { index, exercise ->
             val suggestion = Progression.suggest(exercise, history, preparedWeights[exercise.exerciseId])
             Panel(Modifier.fillMaxWidth()) {
@@ -113,7 +123,9 @@ val PlanSaver = Saver<WorkoutPlan, String>(save = { Json.encodeToString(it) }, r
                         Text(exercise.name, style = MaterialTheme.typography.titleMedium)
                         Text(exerciseSummary(exercise), color = Accent)
                         Text("Między seriami: ${exercise.restSeconds} s · Po ćwiczeniu: ${exercise.restAfter()} s", color = Muted, fontSize = 13.sp)
-                        if (exercise.group != null) Tag("Seria łączona", Info)
+                        plan.linkedExercises(exercise).takeIf { it.isNotEmpty() }?.let { group ->
+                            Text("Seria łączona: " + group.joinToString(" + ") { it.name }, color = Info)
+                        }
                         Text("Obciążenie: ${exerciseLoadText(exercise.copy(weightGrams = suggestion.weightGrams))}${if (suggestion.increased && exercise.weighted) " ↑" else ""}",
                             color = Info, fontSize = 13.sp)
                         PreviousWorkoutSummary(exercise, history)
@@ -131,11 +143,10 @@ val PlanSaver = Saver<WorkoutPlan, String>(save = { Json.encodeToString(it) }, r
 
 @Composable fun SetupScreen(plan: WorkoutPlan, history: List<WorkoutSession>, preparedWeights: Map<String, PreparedWeight>, busy: Boolean,
     onRestChange: (String, Int, Int) -> Unit, onWeightChange: (String, Int) -> Unit, onBack: () -> Unit, onStart: (WorkoutPlan) -> Unit) {
-    var draft by rememberSaveable(plan.id, stateSaver = PlanSaver) { mutableStateOf(plan.copy(exercises = plan.exercises.map { e ->
-        val suggestion = Progression.suggest(e, history, preparedWeights[e.exerciseId])
-        e.copy(weightGrams = suggestion.weightGrams, seconds = suggestion.seconds)
-    })) }
-    val missing = draft.exercises.count { it.weighted && it.weightGrams == null }
+    var draft by rememberSaveable(plan.id, stateSaver = PlanSaver) {
+        mutableStateOf(WorkoutPreparation.prepare(plan, history, preparedWeights))
+    }
+    val missing = draft.missingWeights
     val prepared = draft
     val duration = remember(prepared) { WorkoutPreparation.estimate(prepared) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -184,7 +195,9 @@ val PlanSaver = Saver<WorkoutPlan, String>(save = { Json.encodeToString(it) }, r
                     })
                     onRestChange(e.entryId, seconds, afterSeconds)
                 }
-                if (e.group != null) Text("W serii łączonej przerwa następuje po ostatnim ćwiczeniu grupy.", color = Muted, fontSize = 12.sp)
+                draft.linkedExercises(e).takeIf { it.isNotEmpty() }?.let { group ->
+                    Text("Seria łączona: " + group.joinToString(" + ") { it.name }, color = Info)
+                }
             }
         }
         WorkoutDurationSummary(duration)

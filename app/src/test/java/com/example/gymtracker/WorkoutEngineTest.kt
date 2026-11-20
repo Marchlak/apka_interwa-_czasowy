@@ -9,6 +9,29 @@ import java.io.File
 class WorkoutEngineTest {
     private fun exercise(sets: Int = 3, unilateral: Boolean = false) = Exercise(name = "Wyciskanie", sets = sets, targets = List(sets) { 8 }, weightGrams = 20_000, restSeconds = 0, unilateral = unilateral)
     private fun start(vararg exercises: Exercise, mono: Long = 1000, wall: Long = 10000) = WorkoutEngine.start(WorkoutPlan(exercises = exercises.toList()), wall, mono, "boot-1")
+    private fun runningTimed(vararg exercises: Exercise) = WorkoutEngine.startTimer(start(*exercises), 1000)
+
+    @Test fun `timed steps wait for an explicit start per side and after recovery`() {
+        val timed = exercise(1, unilateral = true).copy(mode = ExerciseMode.TIME, seconds = 10)
+        val ready = start(timed)
+        assertTrue(ready.awaitingStart)
+        assertNull(ready.deadlineMs)
+        assertEquals(10000L, ready.remaining(90000))
+        assertEquals(0L, ready.elapsed(90000))
+        assertEquals(ready, WorkoutEngine.tick(ready, 90000, 90000))
+        assertEquals(ready, WorkoutEngine.complete(ready, 90000, 90000))
+        val restored = WorkoutEngine.recover(Json.decodeFromString<WorkoutSession>(Json.encodeToString(ready)), 100, "boot-2")
+        assertTrue(restored.awaitingStart)
+        val running = WorkoutEngine.startTimer(restored, 2000)
+        assertEquals(12000L, running.deadlineMs)
+        assertEquals(running, WorkoutEngine.startTimer(running, 5000))
+        val right = WorkoutEngine.complete(running, 18000, 5000)
+        assertEquals(3, right.results.values.single().seconds)
+        assertEquals(Side.RIGHT, right.current?.side)
+        assertTrue(right.awaitingStart)
+        assertNull(right.deadlineMs)
+    }
+
     private fun done(e: Exercise, reps: List<Int?>, wall: Long = 10000): WorkoutSession {
         var s = start(e, wall = wall)
         reps.forEachIndexed { index, value -> s = WorkoutEngine.complete(s, wall + index + 1, 2000L + index, value, omit = value == null) }
@@ -79,16 +102,32 @@ class WorkoutEngineTest {
     }
     @Test fun `automatic time stage records elapsed interval then rest starts`() {
         val e = exercise().copy(mode = ExerciseMode.TIME, weighted = false, seconds = 10, restSeconds = 30, workTransition = Transition.AUTO)
-        val s = WorkoutEngine.tick(start(e), 20000, 11500)
+        val s = WorkoutEngine.tick(runningTimed(e), 20000, 11500)
         assertEquals(10, s.results.values.single().seconds)
         assertEquals(StepKind.REST, s.current?.kind)
         assertEquals(41500L, s.deadlineMs)
     }
     @Test fun `waiting confirmation excludes delay from performed time`() {
         val e = exercise().copy(mode = ExerciseMode.TIME, weighted = false, seconds = 10)
-        val waiting = WorkoutEngine.tick(start(e), 20000, 11000)
+        val waiting = WorkoutEngine.tick(runningTimed(e), 20000, 11000)
         val saved = WorkoutEngine.complete(waiting, 80000, 71000)
         assertEquals(10, saved.results.values.first().seconds)
+    }
+    @Test fun `warmup automatically saves its duration and advances even in a restored session`() {
+        val warmup = Exercise(name = "Rozgrzewka", mode = ExerciseMode.TIME, sets = 1, seconds = 10,
+            weighted = false, restSeconds = 0, workTransition = Transition.CONFIRM)
+        val next = exercise()
+        val started = runningTimed(warmup, next)
+        val oldSteps = started.steps.map { if (it.id == started.current?.id) it.copy(transition = Transition.CONFIRM) else it }
+        val oldWaiting = WorkoutEngine.tick(started.copy(steps = oldSteps), 20000, 11000)
+        assertTrue(oldWaiting.waiting)
+        val recovered = WorkoutEngine.recover(oldWaiting, 11000, "boot-1")
+        for (session in listOf(started, recovered)) {
+            val advanced = WorkoutEngine.tick(session, 20000, 11000)
+            assertEquals(next.entryId, advanced.current?.entryId)
+            assertEquals(10, advanced.results.values.single().seconds)
+            assertFalse(advanced.waiting)
+        }
     }
     @Test fun `early save cancels timer and persists actual result`() {
         val e = exercise().copy(repLimitSeconds = 30, restSeconds = 60)
@@ -109,7 +148,7 @@ class WorkoutEngineTest {
     }
     @Test fun `pause freezes countdown and resume uses remaining time`() {
         val e = exercise().copy(mode = ExerciseMode.TIME, seconds = 30)
-        val paused = WorkoutEngine.pause(start(e), 11000)
+        val paused = WorkoutEngine.pause(runningTimed(e), 11000)
         assertEquals(20000L, paused.remaining(90000))
         assertEquals(paused, WorkoutEngine.tick(paused, 99999, 90000))
         val resumed = WorkoutEngine.pause(paused, 90000)
@@ -299,20 +338,21 @@ class WorkoutEngineTest {
     }
     @Test fun `return from rest restarts series and replaces its result`() {
         val e = exercise().copy(mode = ExerciseMode.TIME, seconds = 10, restSeconds = 30)
-        val first = WorkoutEngine.complete(start(e), 20000, 11000, seconds = 10)
-        val second = WorkoutEngine.complete(WorkoutEngine.complete(first, 21000, 12000), 31000, 22000, seconds = 10)
+        val first = WorkoutEngine.complete(runningTimed(e), 20000, 11000, seconds = 10)
+        val second = WorkoutEngine.complete(WorkoutEngine.startTimer(WorkoutEngine.complete(first, 21000, 12000), 12000), 31000, 22000, seconds = 10)
         val paused = WorkoutEngine.pause(second, 23000)
         val back = WorkoutEngine.previousSet(paused, 40000, 31000)
         assertEquals(1, back.current?.set)
         assertEquals(StepKind.WORK, back.current?.kind)
-        assertEquals(41000L, back.deadlineMs)
+        assertTrue(back.awaitingStart)
+        assertNull(back.deadlineMs)
         assertEquals(0L, back.elapsed(31000))
         assertFalse(back.paused)
         assertFalse(back.waiting)
         assertEquals(1, back.results.size)
         assertEquals(first.results, back.results)
         assertEquals(paused.revision + 1, back.revision)
-        val repeated = WorkoutEngine.complete(back, 50000, 41000, seconds = 9)
+        val repeated = WorkoutEngine.complete(WorkoutEngine.startTimer(back, 32000), 50000, 41000, seconds = 9)
         assertEquals(2, repeated.results.size)
         assertEquals(9, repeated.results[back.current!!.id]?.seconds)
     }
@@ -365,13 +405,14 @@ class WorkoutEngineTest {
 
     @Test fun `return clears waiting and time increase and survives serialization`() {
         val e = exercise().copy(mode = ExerciseMode.TIME, seconds = 10, restSeconds = 10, restTransition = Transition.CONFIRM)
-        val rest = WorkoutEngine.toggleTimeIncrease(WorkoutEngine.complete(start(e), 11000, 2000, seconds = 10), e.entryId)
+        val rest = WorkoutEngine.toggleTimeIncrease(WorkoutEngine.complete(runningTimed(e), 11000, 2000, seconds = 10), e.entryId)
         val waiting = WorkoutEngine.tick(rest, 21000, 12000)
         val restored = Json.decodeFromString<WorkoutSession>(Json.encodeToString(waiting))
         val back = WorkoutEngine.previousSet(restored, 22000, 13000)
         assertFalse(back.waiting)
         assertTrue(back.timeIncreases.isEmpty())
-        assertEquals(23000L, back.deadlineMs)
+        assertTrue(back.awaitingStart)
+        assertNull(back.deadlineMs)
         assertTrue(back.results.isEmpty())
     }
 
@@ -385,7 +426,7 @@ class WorkoutEngineTest {
 
     @Test fun `one step back restores rest with full timer and preserves completed work`() {
         val e = exercise().copy(mode = ExerciseMode.TIME, seconds = 10, restSeconds = 30)
-        val initial = start(e)
+        val initial = runningTimed(e)
         val rest = WorkoutEngine.toggleTimeIncrease(WorkoutEngine.complete(initial, 11000, 2000, seconds = 10), e.entryId)
         val next = WorkoutEngine.tick(rest, 41000, 32000)
         val back = WorkoutEngine.previousStep(next, 42000, 33000)
@@ -543,7 +584,7 @@ class WorkoutEngineTest {
     }
     @Test fun `manual duration increase is once per session and reversible`() {
         val e = exercise(1).copy(mode = ExerciseMode.TIME, seconds = 10, weighted = false)
-        val done = WorkoutEngine.complete(start(e), 20000, 11000, seconds = 10)
+        val done = WorkoutEngine.complete(runningTimed(e), 20000, 11000, seconds = 10)
         val increased = WorkoutEngine.toggleTimeIncrease(done, e.entryId)
         assertEquals(15, Progression.suggest(e, listOf(increased)).seconds)
         assertEquals(15, Progression.suggest(e, listOf(increased)).seconds)
@@ -551,7 +592,7 @@ class WorkoutEngineTest {
         assertEquals(10, Progression.suggest(e, listOf(reverted)).seconds)
     }
     @Test fun `same boot preserves deadline while reboot pauses without recording`() {
-        val s = start(exercise().copy(mode = ExerciseMode.TIME, seconds = 30))
+        val s = runningTimed(exercise().copy(mode = ExerciseMode.TIME, seconds = 30))
         assertEquals(s, WorkoutEngine.recover(s, 5000, "boot-1"))
         val recovered = WorkoutEngine.recover(s, 100, "boot-2")
         assertTrue(recovered.paused)
@@ -589,7 +630,7 @@ class WorkoutEngineTest {
     }
     @Test fun `editing plan duration overrides historic time suggestion`() {
         val e = exercise(1).copy(mode = ExerciseMode.TIME, weighted = false, seconds = 10)
-        val previous = WorkoutEngine.toggleTimeIncrease(WorkoutEngine.complete(start(e), 20000, 11000, seconds = 10), e.entryId)
+        val previous = WorkoutEngine.toggleTimeIncrease(WorkoutEngine.complete(runningTimed(e), 20000, 11000, seconds = 10), e.entryId)
         val edited = e.copy(seconds = 40, secondsEditedAt = 30000)
         assertEquals(40, Progression.suggest(edited, listOf(previous)).seconds)
         assertFalse(Progression.suggest(edited, listOf(previous)).increased)

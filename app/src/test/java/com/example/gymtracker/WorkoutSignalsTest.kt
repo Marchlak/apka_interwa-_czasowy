@@ -32,7 +32,7 @@ class WorkoutSignalsTest {
     }
 
     @Test fun `confirmed expiry and following stage each signal once`() {
-        val work = start(exercise.copy(mode = ExerciseMode.TIME, seconds = 10))
+        val work = WorkoutEngine.startTimer(start(exercise.copy(mode = ExerciseMode.TIME, seconds = 10)), 1000)
         val waiting = WorkoutEngine.tick(work, 20000, 11000)
         assertTrue(WorkoutSignals.shouldSignal(work, waiting))
         assertFalse(WorkoutSignals.shouldSignal(waiting, WorkoutEngine.tick(waiting, 21000, 12000)))
@@ -86,7 +86,7 @@ class WorkoutSignalsTest {
     }
 
     @Test fun `last automatic interval and completion signal once`() {
-        val work = start(exercise.copy(sets = 1, mode = ExerciseMode.TIME, seconds = 10, workTransition = Transition.AUTO))
+        val work = WorkoutEngine.startTimer(start(exercise.copy(sets = 1, mode = ExerciseMode.TIME, seconds = 10, workTransition = Transition.AUTO)), 1000)
         val finished = WorkoutEngine.tick(work, 20000, 11000)
         assertFalse(finished.active)
         assertTrue(WorkoutSignals.shouldSignal(work, finished))
