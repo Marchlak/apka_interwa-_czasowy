@@ -1,6 +1,7 @@
 package com.example.gymtracker.ui
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -35,6 +36,8 @@ val Muted = Color(0xFFA6ADC8)
 val Info = Color(0xFF89B4FA)
 val Warning = Color(0xFFFAB387)
 val TextColor = Color(0xFFCDD6F4)
+val Success = Color(0xFFA6E3A1)
+val Dim = Color(0xFF9399B2)
 private val Teal = Color(0xFF94E2D5)
 private val Alert = Color(0xFFF38BA8)
 
@@ -94,20 +97,69 @@ private val MochaColors = darkColorScheme(
     Text(text.uppercase(Locale.forLanguageTag("pl")), color = color, fontSize = 11.sp, letterSpacing = 1.6.sp, fontWeight = FontWeight.Bold)
 }
 @Composable fun PageHeader(title: String, subtitle: String? = null, onBack: (() -> Unit)? = null, action: (@Composable () -> Unit)? = null) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().background(Mantle).heightIn(min = 54.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         if (onBack != null) IconButton(onClick = onBack, modifier = Modifier.padding(end = 4.dp)) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Wstecz") }
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.headlineMedium)
+            Text(title, fontSize = 24.sp, lineHeight = 29.sp, fontWeight = FontWeight.Bold)
             if (subtitle != null) Text(subtitle, color = Muted, style = MaterialTheme.typography.bodyMedium)
         }
         action?.invoke()
     }
 }
-@Composable fun Panel(modifier: Modifier = Modifier, color: Color = CardColor, content: @Composable ColumnScope.() -> Unit) {
-    Surface(modifier, color = color, contentColor = TextColor, shape = RoundedCornerShape(24.dp), border = BorderStroke(1.dp, if (color == CardColor) Edge else color)) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+@Composable fun Panel(modifier: Modifier = Modifier, color: Color = Ink, content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier.background(color)) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+        HorizontalDivider(color = CardColor)
     }
 }
+
+@Composable internal fun Figures(value: String, modifier: Modifier = Modifier, size: Int = 14,
+    color: Color = TextColor, bold: Boolean = false, align: TextAlign = TextAlign.Start) {
+    Text(value, modifier, color = color, fontFamily = FontFamily.Monospace, fontSize = size.sp,
+        lineHeight = (size + 4).sp, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
+        maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = align)
+}
+
+@Composable internal fun ColumnLabel(label: String, modifier: Modifier = Modifier, align: TextAlign = TextAlign.Start) {
+    Text(label, modifier, color = Dim, fontSize = 10.5.sp, lineHeight = 13.sp, letterSpacing = 1.sp,
+        fontWeight = FontWeight.Bold, maxLines = 1, textAlign = align)
+}
+
+internal fun setCountText(count: Int): String = when {
+    count == 1 -> "1 seria"
+    count % 10 in 2..4 && count % 100 !in 12..14 -> "$count serie"
+    else -> "$count serii"
+}
+
+internal fun shortClock(seconds: Long): String = "%d:%02d".format(Locale.ROOT, seconds / 60, seconds % 60)
+
+internal fun setLabel(step: Step): String = (step.set + 1).toString() + when (step.side) {
+    Side.LEFT -> " L"
+    Side.RIGHT -> " P"
+    Side.BOTH -> ""
+}
+
+internal fun amountText(e: Exercise, result: SetResult?): String = when (result?.status) {
+    ResultStatus.RECORDED -> when (e.mode) {
+        ExerciseMode.REPS -> result.reps?.toString() ?: "—"
+        ExerciseMode.TIME -> result.seconds?.let { shortClock(it.toLong()) } ?: "—"
+        ExerciseMode.NOTE -> "✓"
+    }
+    ResultStatus.SKIPPED -> "Pomiń."
+    else -> "—"
+}
+
+internal fun repetitionGoals(e: Exercise, separator: String): String {
+    val goals = List(e.sets) { e.target(it) }
+    return if (goals.all { it == e.target(0) }) e.target(0).toString() else goals.joinToString(separator)
+}
+
+internal fun scheme(e: Exercise): String = when (e.mode) {
+    ExerciseMode.REPS -> "${e.sets}×${repetitionGoals(e, "/")}"
+    ExerciseMode.TIME -> (if (e.sets > 1) "${e.sets}×" else "") + shortClock(e.seconds.toLong())
+    ExerciseMode.NOTE -> "✓"
+}
+
 @Composable fun PrimaryButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, icon: ImageVector = Icons.AutoMirrored.Rounded.ArrowForward, onClick: () -> Unit) {
     Button(onClick, modifier.fillMaxWidth().heightIn(min = 56.dp), enabled = enabled, shape = RoundedCornerShape(18.dp), contentPadding = PaddingValues(18.dp)) {
         Text(text, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
@@ -126,7 +178,7 @@ private val MochaColors = darkColorScheme(
     }
 }
 fun exerciseSummary(e: Exercise): String = when (e.mode) {
-    ExerciseMode.REPS -> "${e.sets} × ${if (e.repMin == e.target(0)) e.target(0).toString() else "${e.repMin}–${e.target(0)}"} powt."
+    ExerciseMode.REPS -> "${e.sets} × ${repetitionGoals(e, "/")} powt."
     ExerciseMode.TIME -> "${e.sets} × ${e.seconds} s"
     ExerciseMode.NOTE -> "Do odhaczenia"
 } + if (e.unilateral) " / strona" else ""

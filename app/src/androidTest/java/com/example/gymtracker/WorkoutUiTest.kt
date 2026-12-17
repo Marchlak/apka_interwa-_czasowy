@@ -46,8 +46,49 @@ class WorkoutUiTest {
         plan = p
         runBlocking { app.repository.savePlan(p) }
         waitText(p.name)
-        click(p.name)
+        val details = compose.onNodeWithTag("plan-details-${p.id}")
+        if (compose.onAllNodesWithTag("plan-details-${p.id}").fetchSemanticsNodes().isEmpty()) click(p.name)
+        details.performScrollTo().performClick()
         click("Rozpocznij trening")
+    }
+
+    /** Run on an isolated emulator with no other media playing. */
+    @Test fun repSetRingsWithDecreasingIntervalsUntilConfirmed() {
+        val audio = compose.activity.getSystemService(android.media.AudioManager::class.java)
+        val settings = app.preferences.state.value
+        try {
+            runBlocking {
+                app.preferences.update(settings.copy(sound = true, voice = false))
+                app.preferences.state.first { it.sound && !it.voice }
+            }
+            val exercise = Exercise(name = "Test gongu", mode = ExerciseMode.REPS, sets = 1,
+                repLimitSeconds = 3, weighted = false, restSeconds = 0)
+            openPlan(WorkoutPlan(name = "TEST • Gong", exercises = listOf(exercise)))
+            compose.onNodeWithTag("rep-set-time").assertTextContains("/ 0:03", substring = true)
+            compose.waitUntil(6000) { app.repository.state.value.active?.waiting == true }
+            val expiry = android.os.SystemClock.elapsedRealtime()
+            for (expectedSeconds in listOf(0, 5, 9, 12, 14)) {
+                compose.waitUntil(6500) { audio.isMusicActive }
+                val elapsed = android.os.SystemClock.elapsedRealtime() - expiry
+                Assert.assertTrue("Alarm po ${elapsed} ms, oczekiwano ${expectedSeconds} s",
+                    kotlin.math.abs(elapsed - expectedSeconds * 1000L) < 800)
+                if (expectedSeconds < 14) compose.waitUntil(4000) { !audio.isMusicActive }
+            }
+            while (android.os.SystemClock.elapsedRealtime() - expiry < 24_000L) {
+                Assert.assertTrue("Alarm zamilkł przed potwierdzeniem", audio.isMusicActive)
+                Thread.sleep(100)
+            }
+            compose.onNodeWithTag("complete-step").performClick()
+            waitText("Podsumowanie")
+            compose.waitUntil(4000) { !audio.isMusicActive }
+            val end = android.os.SystemClock.elapsedRealtime() + 11000
+            while (android.os.SystemClock.elapsedRealtime() < end) {
+                Assert.assertFalse("Alarm po potwierdzeniu serii", audio.isMusicActive)
+                Thread.sleep(100)
+            }
+        } finally {
+            runBlocking { app.preferences.update(settings) }
+        }
     }
 
     @Test fun recordsWorkoutAndRecalculatesProgressionAfterCorrection() {
@@ -58,14 +99,14 @@ class WorkoutUiTest {
         waitText(e.name)
         compose.onNodeWithTag("reps-8").assertIsDisplayed().performClick()
         screenshot("02-powtorzenia")
-        click("Zapisz 8 powt.")
-        waitText("Przerwa")
+        compose.onNodeWithTag("complete-step").performClick()
+        compose.waitUntil(10000) { compose.onAllNodesWithTag("edit-rest-duration").fetchSemanticsNodes().isNotEmpty() }
         screenshot("03-odpoczynek")
-        click("Zakończ przerwę")
+        compose.onNodeWithTag("complete-step").performClick()
         compose.onNodeWithTag("reps-8").assertIsDisplayed().performClick()
-        click("Zapisz 8 powt.")
-        waitText("Przerwa")
-        click("Zakończ przerwę")
+        compose.onNodeWithTag("complete-step").performClick()
+        compose.waitUntil(10000) { compose.onAllNodesWithTag("edit-rest-duration").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("complete-step").performClick()
         waitText("Lewa strona")
         click("Start")
         compose.waitUntil(10000) { app.repository.state.value.active?.waiting == true }
@@ -96,7 +137,7 @@ class WorkoutUiTest {
             val e = Exercise(name = "Przysiad testowy", sets = 3, weightGrams = 20000, restSeconds = 120)
             openPlan(WorkoutPlan(name = "TEST • Zmiana przerw", exercises = listOf(e)))
             compose.onNodeWithTag("complete-step").performClick()
-            waitText("Przerwa")
+            compose.waitUntil(10000) { compose.onAllNodesWithTag("edit-rest-duration").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithTag("edit-rest-duration").performClick()
             compose.onNodeWithTag("workout-rest-seconds").performTextReplacement("-1")
             compose.onNodeWithTag("save-workout-rest").assertIsNotEnabled()
@@ -108,19 +149,19 @@ class WorkoutUiTest {
             compose.waitUntil(5000) { app.repository.state.value.plans.find { it.id == plan?.id }?.exercises?.single()?.restSeconds == 90 &&
                 app.repository.state.value.active?.current?.seconds == 90 }
             compose.onNodeWithTag("extend-rest").performClick()
-            compose.waitUntil(5000) { app.repository.state.value.active?.current?.seconds == 120 }
+            compose.waitUntil(5000) { app.repository.state.value.active?.current?.seconds == 95 }
             Assert.assertEquals(originalSettings, app.preferences.state.value)
             val active = app.repository.state.value.active!!
             Assert.assertTrue(active.steps.drop(active.index + 1).filter { it.kind == StepKind.REST }.all { it.seconds == 90 })
             compose.activityRule.scenario.recreate()
-            Assert.assertEquals(120, app.repository.state.value.active?.current?.seconds)
+            Assert.assertEquals(95, app.repository.state.value.active?.current?.seconds)
             compose.onNodeWithTag("complete-step").performClick()
             compose.waitUntil(5000) { app.repository.state.value.active?.current?.kind == StepKind.WORK }
             compose.onNodeWithContentDescription("Cofnij o jeden etap").performClick()
-            waitText("Przerwa")
+            compose.waitUntil(10000) { compose.onAllNodesWithTag("edit-rest-duration").fetchSemanticsNodes().isNotEmpty() }
             Assert.assertEquals(StepKind.REST, app.repository.state.value.active?.current?.kind)
             Assert.assertEquals(1, app.repository.state.value.active?.results?.size)
-            Assert.assertEquals(120, app.repository.state.value.active?.current?.seconds)
+            Assert.assertEquals(95, app.repository.state.value.active?.current?.seconds)
             Assert.assertEquals(90, app.repository.state.value.plans.single { it.id == plan!!.id }.exercises.single().restSeconds)
             Assert.assertEquals(120, app.repository.state.value.plans.single { it.id == plan!!.id }.exercises.single().restAfter())
         } finally {
@@ -234,6 +275,28 @@ class WorkoutUiTest {
         }
     }
 
+    @Test fun missingLoadOpensFirstEmptyFieldFromCardAndDetails() {
+        val first = Exercise(name = "RDL")
+        val second = Exercise(name = "Wiosłowanie")
+        val p = WorkoutPlan(name = "TEST • Brak ciężaru", exercises =
+            List(5) { Exercise(name = "Gotowe $it", weightGrams = 0) } + Exercise(weighted = false) + first + second)
+        plan = p
+        runBlocking { app.repository.savePlan(p) }
+        waitText(p.name)
+        val start = "plan-start-${p.id}"
+        if (compose.onAllNodesWithTag(start).fetchSemanticsNodes().isEmpty()) click(p.name)
+        compose.onNodeWithTag(start).assertTextContains("Uzupełnij ciężary").performScrollTo().performClick()
+        val field = compose.onNodeWithTag("prepared-weight-${first.exerciseId}")
+        field.assertIsFocused().assertIsDisplayed()
+        Assert.assertNull(app.repository.state.value.active)
+        compose.onNodeWithContentDescription("Wstecz").performScrollTo().performClick()
+        click("Uzupełnij ciężary")
+        field.assertIsFocused().assertIsDisplayed().performTextReplacement("20,5")
+        field.assertIsFocused().performImeAction()
+        compose.onNodeWithTag("prepared-weight-${second.exerciseId}").assertIsFocused().assertIsDisplayed()
+        Assert.assertNull(app.repository.state.value.active)
+    }
+
     @Test fun remembersWeightsAfterLeavingSetupWithoutStartingTraining() {
         val first = Exercise(name = "Pierwsze ćwiczenie", weightGrams = null)
         val second = Exercise(name = "Drugie ćwiczenie", weightGrams = null)
@@ -241,8 +304,10 @@ class WorkoutUiTest {
         plan = p
         runBlocking { app.repository.savePlan(p) }
         waitText(p.name)
-        click(p.name)
-        click("Uzupełnij ciężary")
+        val details = compose.onNodeWithTag("plan-details-${p.id}")
+        if (compose.onAllNodesWithTag("plan-details-${p.id}").fetchSemanticsNodes().isEmpty()) click(p.name)
+        details.performScrollTo().performClick()
+        click("Dostosuj trening")
         compose.onNodeWithTag("prepared-weight-${first.exerciseId}").performScrollTo().performTextReplacement("20,5")
         compose.onNodeWithTag("prepared-weight-${second.exerciseId}").performScrollTo().performTextReplacement("12,5")
         compose.onNodeWithContentDescription("Wstecz").performScrollTo().performClick()

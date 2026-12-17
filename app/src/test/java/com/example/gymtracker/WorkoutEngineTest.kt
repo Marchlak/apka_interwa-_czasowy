@@ -11,6 +11,116 @@ class WorkoutEngineTest {
     private fun start(vararg exercises: Exercise, mono: Long = 1000, wall: Long = 10000) = WorkoutEngine.start(WorkoutPlan(exercises = exercises.toList()), wall, mono, "boot-1")
     private fun runningTimed(vararg exercises: Exercise) = WorkoutEngine.startTimer(start(*exercises), 1000)
 
+    @Test fun reminderOnlySoundsWhileAnExpiredWorkSetWaitsForConfirmation() {
+        val e = exercise(2).copy(repLimitSeconds = 5, restSeconds = 10, restTransition = Transition.CONFIRM)
+        val work = start(e)
+        val waiting = WorkoutEngine.tick(work, 15000, 6000)
+        assertFalse(WorkoutSignals.needsReminder(work))
+        assertTrue(WorkoutSignals.needsReminder(waiting))
+        val rest = WorkoutEngine.complete(waiting, 17000, 8000, reps = 8)
+        assertFalse(WorkoutSignals.needsReminder(WorkoutEngine.tick(rest, 27000, 18000)))
+        assertFalse(WorkoutSignals.needsReminder(null))
+        assertTrue(WorkoutSignals.shouldSignal(null, waiting))
+        assertFalse(WorkoutSignals.needsReminder(WorkoutEngine.finish(waiting, 18000)))
+    }
+
+    @Test fun ordinarySetsUsePlanEstimateAndNeverInventAResult() {
+        val work = start(exercise(2).copy(restSeconds = 180, restAfterSeconds = 120, workTransition = Transition.AUTO))
+        assertEquals(45, work.current!!.seconds)
+        assertEquals(WorkoutPreparation.estimate(work.plan).workSeconds, 2L * work.current!!.seconds)
+        assertEquals(33_000L, work.remaining(13_000))
+        assertEquals(12_000L, work.elapsed(13_000))
+        val paused = WorkoutEngine.pause(work, 13_000)
+        assertEquals(33_000L, paused.remaining(125_000))
+        val resumed = WorkoutEngine.pause(paused, 125_000)
+        assertEquals(resumed, WorkoutEngine.tick(resumed, 160_000, 157_999))
+        val expired = WorkoutEngine.tick(resumed, 161_000, 158_100)
+        assertTrue(expired.waiting && expired.results.isEmpty())
+        assertTrue(WorkoutSignals.shouldSignal(resumed, expired))
+        assertTrue(WorkoutSignals.needsReminder(expired))
+        assertFalse(WorkoutSignals.shouldSignal(expired, expired))
+        assertEquals(expired, WorkoutEngine.tick(expired, 180_000, 179_000))
+        val rest = WorkoutEngine.complete(expired, 181_000, 180_000, reps = 7)
+        assertEquals(7, rest.results.values.single().reps)
+        assertEquals(180_000L, rest.remaining(180_000))
+        assertFalse(WorkoutSignals.needsReminder(rest))
+        val next = WorkoutEngine.tick(rest, 361_000, 360_000)
+        assertEquals(45_000L, next.remaining(360_000))
+        assertEquals(0L, next.elapsed(360_000))
+        assertFalse(WorkoutSignals.needsReminder(next))
+    }
+
+    @Test fun legacyRepetitionStepsRecoverWithoutResettingElapsedOrChangingChecklist() {
+        val work = start(exercise(2), exercise(1).copy(mode = ExerciseMode.NOTE))
+        val old = work.copy(steps = work.steps.map { it.copy(seconds = 0) }, deadlineMs = null)
+        val recovered = WorkoutEngine.recover(old, 13_000, "boot-1")
+        assertEquals(listOf(45, 45, 0), recovered.steps.map { it.seconds })
+        assertEquals(33_000L, recovered.remaining(13_000))
+        assertEquals(recovered, WorkoutEngine.recover(recovered, 14_000, "boot-1"))
+        val paused = WorkoutEngine.recover(WorkoutEngine.pause(old, 13_000), 80_000, "boot-1")
+        assertTrue(paused.paused)
+        assertEquals(33_000L, paused.remaining(80_000))
+        assertEquals(113_000L, WorkoutEngine.pause(paused, 80_000).deadlineMs)
+        assertEquals(45_000L, WorkoutEngine.recover(old, 100, "boot-2").remaining(100))
+        val expired = WorkoutEngine.recover(old, 60_000, "boot-1")
+        assertTrue(WorkoutEngine.tick(expired, 61_000, 60_000).waiting)
+        val note = start(exercise(1).copy(mode = ExerciseMode.NOTE))
+        assertNull(note.deadlineMs)
+        assertFalse(WorkoutSignals.needsReminder(WorkoutEngine.tick(note, 70_000, 69_000)))
+    }
+
+    @Test fun timedExerciseRemindsUntilConfirmed() {
+        val work = runningTimed(exercise(1).copy(mode = ExerciseMode.TIME, seconds = 120))
+        val expired = WorkoutEngine.tick(work, 130000, 121000)
+        assertTrue(expired.waiting)
+        assertTrue(WorkoutSignals.shouldSignal(work, expired))
+        assertTrue(WorkoutSignals.needsReminder(expired))
+        assertTrue(WorkoutSignals.shouldSignal(null, expired))
+        assertFalse(WorkoutSignals.needsReminder(WorkoutEngine.complete(expired, 131000, 122000)))
+        assertFalse(WorkoutSignals.shouldSignal(expired, WorkoutEngine.tick(expired, 145000, 136000)))
+    }
+
+    @Test fun editingUpcomingSetRestsPreservesCurrentBetweenExerciseCountdown() {
+        val a = exercise(1).copy(restAfterSeconds = 90)
+        val b = exercise(2).copy(restSeconds = 120, restAfterSeconds = 180)
+        val rest = WorkoutEngine.complete(start(a,b), 12000, 3000, reps = 8)
+        val changed = WorkoutEngine.setRestDuration(rest, 45, 14000, 5000, b.entryId, false)
+        assertEquals(rest.deadlineMs, changed.deadlineMs)
+        assertEquals(90, changed.current!!.seconds)
+        assertEquals(45, changed.plan.exercises.last().restSeconds)
+        assertEquals(180, changed.plan.exercises.last().restAfter())
+        assertEquals(45, changed.steps.last { it.kind == StepKind.REST }.seconds)
+    }
+
+    @Test fun enablingPreviouslyZeroSetRestsAddsOnlyFutureBreaks() {
+        val a = exercise(1).copy(restAfterSeconds = 90)
+        val b = exercise(3, unilateral = true)
+        val rest = WorkoutEngine.complete(start(a, b), 12000, 3000, reps = 8)
+        val changed = WorkoutEngine.setRestDuration(rest, 45, 14000, 5000, b.entryId, false)
+        val breaks = changed.steps.filter { it.kind == StepKind.REST && it.entryId == b.entryId }
+        assertEquals(listOf(45, 45), breaks.map { it.seconds })
+        assertTrue(breaks.all { changed.steps[changed.steps.indexOf(it) - 1].side == Side.RIGHT })
+        assertEquals(rest.steps, changed.steps - breaks.toSet())
+        assertEquals(rest.results, changed.results)
+        assertEquals(rest.deadlineMs, changed.deadlineMs)
+    }
+
+    @Test fun `warmup starts immediately and records the adjusted time across a pause`() {
+        val e = exercise(1).copy(name = "Rozgrzewka", mode = ExerciseMode.TIME, seconds = 60)
+        val longer = WorkoutEngine.adjustWarmup(start(e), 30, 0, 1000)
+        assertFalse(longer.awaitingStart)
+        assertEquals(89000L, longer.remaining(2000))
+        assertEquals(60, longer.exercise()!!.seconds)
+        val paused = WorkoutEngine.pause(longer, 11000)
+        val shorter = WorkoutEngine.adjustWarmup(paused, -30, 0, 15000)
+        assertTrue(shorter.paused)
+        assertEquals(50000L, shorter.remaining(16000))
+        val running = WorkoutEngine.pause(shorter, 20000)
+        val extended = WorkoutEngine.adjustWarmup(running, 30, 0, 30000)
+        assertEquals(100000L, extended.deadlineMs)
+        assertEquals(90, WorkoutEngine.tick(extended, 100000, 100000).results.values.single().seconds)
+    }
+
     @Test fun `timed steps wait for an explicit start per side and after recovery`() {
         val timed = exercise(1, unilateral = true).copy(mode = ExerciseMode.TIME, seconds = 10)
         val ready = start(timed)
@@ -161,14 +271,14 @@ class WorkoutEngineTest {
         val waiting = WorkoutEngine.tick(rest, 20001, 12000)
         val extended = WorkoutEngine.extendRest(waiting, 14000)
         assertFalse(extended.waiting)
-        assertEquals(44000L, extended.deadlineMs)
+        assertEquals(19000L, extended.deadlineMs)
     }
-    @Test fun `quick rest adjustments use thirty seconds and only change current rest`() {
+    @Test fun `quick rest adjustments use five seconds and only change current rest`() {
         val e = exercise().copy(restSeconds = 120)
         val rest = WorkoutEngine.complete(start(e), 11000, 2000, reps = 8)
         val extended = WorkoutEngine.extendRest(rest, 12000)
-        assertEquals(140000L, extended.remaining(12000))
-        assertEquals(150, extended.current?.seconds)
+        assertEquals(115000L, extended.remaining(12000))
+        assertEquals(125, extended.current?.seconds)
         assertEquals(120, extended.exercise()?.restSeconds)
         assertEquals(120, extended.steps.last { it.kind == StepKind.REST }.seconds)
         val shortened = WorkoutEngine.shortenRest(extended, 21000, 12000)
@@ -220,7 +330,7 @@ class WorkoutEngineTest {
         val waiting = WorkoutEngine.tick(rest, 41000, 32000)
         val extended = WorkoutEngine.extendRest(waiting, 92000)
         assertFalse(extended.waiting)
-        assertEquals(30000L, extended.remaining(92000))
+        assertEquals(5000L, extended.remaining(92000))
         assertEquals(30000L, extended.elapsed(92000))
         val resized = WorkoutEngine.setRestDuration(extended, 40, 102000, 93000)
         assertEquals(9000L, resized.remaining(93000))
@@ -609,9 +719,9 @@ class WorkoutEngineTest {
         assertEquals(3, s.steps.size)
         assertNotEquals(edited, s.plan)
     }
-    @Test fun `twelve tiles start at one and follow previous results`() {
-        assertEquals((1..12).toList(), Progression.repOptions(null))
-        assertEquals((10..21).toList(), Progression.repOptions(15))
+    @Test fun `tiles stop at the target and show at most twelve values`() {
+        assertEquals((1..8).toList(), Progression.repOptions(8))
+        assertEquals((4..15).toList(), Progression.repOptions(15))
         assertEquals(12, Progression.repOptions(999).size)
     }
     @Test fun `source imports four plans with paired supersets and correct rests`() {
@@ -625,6 +735,14 @@ class WorkoutEngineTest {
             assertTrue(p.exercises.all { it.restAfterSeconds != null && it.restAfter() in 0..3600 })
             assertEquals(p.exercises.size, p.exercises.map { it.entryId }.distinct().size)
         }
+        for (lower in listOf(seed.plans[1], seed.plans[3])) {
+            assertFalse(lower.exercises.any { it.name == "Core, stopy i guma" })
+            val steps = WorkoutEngine.compile(lower)
+            assertEquals(StepKind.WORK, steps.last().kind)
+            assertEquals(lower.exercises.last().entryId, steps.last().entryId)
+        }
+        val lowerB = WorkoutPreparation.prepare(seed.plans.last(), emptyList(), emptyMap())
+        assertEquals("RDL", lowerB.missingWeights.single().name)
         assertEquals(10, seed.plans.last().exercises.first { it.name == "Krzesełko przy ścianie" }.seconds)
         assertEquals(2, seed.plans.first().exercises.count { it.group != null })
     }
@@ -634,6 +752,32 @@ class WorkoutEngineTest {
         val edited = e.copy(seconds = 40, secondsEditedAt = 30000)
         assertEquals(40, Progression.suggest(edited, listOf(previous)).seconds)
         assertFalse(Progression.suggest(edited, listOf(previous)).increased)
+    }
+
+    @Test fun `start requires missing loads in plan order but accepts zero and ignores notes and bodyweight`() {
+        val first = Exercise(name = "RDL")
+        val second = Exercise(name = "Marsz", mode = ExerciseMode.TIME)
+        val plan = WorkoutPlan(exercises = listOf(Exercise(weighted = false), Exercise(mode = ExerciseMode.NOTE),
+            Exercise(weightGrams = 0), first, second))
+        val prepared = WorkoutPreparation.prepare(plan, emptyList(), emptyMap())
+        assertEquals(listOf(first, second), prepared.missingWeights)
+        val error = assertThrows(IllegalArgumentException::class.java) { WorkoutEngine.start(prepared, 1000, 1000, "test") }
+        assertTrue(error.message!!.contains(first.name))
+        val weights = mapOf(first.exerciseId to PreparedWeight(0, 1000), second.exerciseId to PreparedWeight(5000, 1000))
+        val ready = WorkoutPreparation.prepare(plan, emptyList(), weights)
+        assertTrue(ready.missingWeights.isEmpty())
+        assertEquals(listOf(null, null, 0, 0, 5000), WorkoutEngine.start(ready, 1000, 1000, "test").plan.exercises.map { it.weightGrams })
+    }
+
+    @Test fun `first missing weight skips values from history and saved preparation`() {
+        val prior = exercise()
+        val saved = Exercise()
+        val missing = Exercise()
+        val plan = WorkoutPlan(exercises = listOf(prior.copy(weightGrams = null), saved, missing))
+        val history = listOf(done(prior, listOf(8, 8, 8), wall = 10000))
+        val prepared = WorkoutPreparation.prepare(plan, history, mapOf(saved.exerciseId to PreparedWeight(0, 1000)))
+        assertEquals(listOf(21250, 0, null), prepared.exercises.map { it.weightGrams })
+        assertEquals(missing, prepared.missingWeights.single())
     }
 
     @Test fun `prepared weight is used without starting any workout`() {

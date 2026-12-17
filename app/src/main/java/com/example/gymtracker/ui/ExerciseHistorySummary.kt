@@ -9,6 +9,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -18,10 +19,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.gymtracker.domain.*
 
-fun exerciseLoadText(exercise: Exercise): String = when {
-    !exercise.weighted -> "Bez dodatkowego ciężaru"
-    exercise.weightGrams == null -> "Ciężar nieustalony"
-    else -> "${kilograms(exercise.weightGrams)} kg"
+fun exerciseLoadText(exercise: Exercise): String {
+    val kg = if (exercise.weighted) exercise.weightGrams?.let { "${kilograms(it)} kg" } ?: "Ciężar nieustalony" else null
+    return (listOfNotNull(kg) + exercise.extraLoads.labels()).joinToString(" · ").ifEmpty { "Bez dodatkowego ciężaru" }
 }
 
 private fun PreviousExercise.stepResultText(step: Step): String {
@@ -78,9 +78,9 @@ internal fun previousWorkoutDateText(previous: PreviousExercise?): String =
 @Composable internal fun PreviousWorkoutSummary(previous: PreviousExercise?, modifier: Modifier = Modifier, compact: Boolean = false) {
     val style = if (compact) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium
     Column(modifier, verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp)) {
-        Text(previousWorkoutDateText(previous), color = Muted, style = style)
+        Text(previousWorkoutDateText(previous), fontFamily = FontFamily.Monospace, color = Muted, style = style)
         previous?.steps?.groupBy { it.set }?.forEach { (set, steps) ->
-            Text("${set + 1}. ${steps.joinToString("  /  ", transform = previous::stepResultText)}", color = TextColor, style = style)
+            Text("${set + 1}. ${steps.joinToString("  /  ", transform = previous::stepResultText)}", fontFamily = FontFamily.Monospace, color = TextColor, style = style)
         }
     }
 }

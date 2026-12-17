@@ -12,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -38,8 +39,8 @@ private val ExerciseSaver = Saver<Exercise, String>(save = { Json.encodeToString
         draft.exercises.forEachIndexed { index, e ->
             Panel(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) { Text("${index + 1}. ${e.name}", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium); IconButton({ editing = e }) { Icon(Icons.Rounded.Edit, "Edytuj ${e.name}") } }
-                Text(exerciseSummary(e), color = Accent)
-                if (e.group != null) Tag("Seria łączona", Info)
+                Text(exerciseSummary(e), color = Accent, fontFamily = FontFamily.Monospace)
+                if (e.group != null) Tag("Seria łączona", Warning)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     IconButton({ val list = draft.exercises.toMutableList(); val moved = list.removeAt(index).copy(group = null); list.add(index - 1, moved); draft = draft.copy(exercises = list) }, enabled = index > 0) { Icon(Icons.Rounded.ArrowUpward, "Przenieś wyżej") }
                     IconButton({ val list = draft.exercises.toMutableList(); val moved = list.removeAt(index).copy(group = null); list.add(index + 1, moved); draft = draft.copy(exercises = list) }, enabled = index < draft.exercises.lastIndex) { Icon(Icons.Rounded.ArrowDownward, "Przenieś niżej") }
@@ -76,21 +77,19 @@ private val ExerciseSaver = Saver<Exercise, String>(save = { Json.encodeToString
 @Composable private fun ExerciseEditor(initial: Exercise, previous: Exercise?, onDismiss: () -> Unit, onSave: (Exercise, Boolean) -> Unit) {
     var e by rememberSaveable(initial.entryId, stateSaver = ExerciseSaver) { mutableStateOf(initial) }
     var sets by rememberSaveable { mutableStateOf(e.sets.toString()) }
-    var targets by rememberSaveable { mutableStateOf(e.targets.joinToString(", ")) }
-    var minimum by rememberSaveable { mutableStateOf(e.repMin.toString()) }
+    var targets by rememberSaveable { mutableStateOf(repetitionGoals(e, ", ")) }
     var seconds by rememberSaveable { mutableStateOf(e.seconds.toString()) }
     var rest by rememberSaveable { mutableStateOf(e.restSeconds.toString()) }
     var restAfter by rememberSaveable { mutableStateOf(e.restAfter().toString()) }
     var limit by rememberSaveable { mutableStateOf(e.repLimitSeconds.toString()) }
     var increment by rememberSaveable { mutableStateOf(kilograms(e.incrementGrams)) }
     var timeIncrement by rememberSaveable { mutableStateOf(e.incrementSeconds.toString()) }
-    var weight by rememberSaveable { mutableStateOf(kilograms(e.weightGrams)) }
+    var weight by rememberSaveable { mutableStateOf(kilograms(e.startingWeight)) }
     var linked by rememberSaveable { mutableStateOf(previous != null && initial.group != null && previous.group == initial.group) }
     val count = sets.toIntOrNull()
     val parsedTargets = targets.split(',').map { it.trim().toIntOrNull() }
     val targetsValid = e.mode != ExerciseMode.REPS || parsedTargets.all { it != null && it in 1..999 } && (parsedTargets.size == 1 || parsedTargets.size == count)
     val valid = e.name.isNotBlank() && count != null && count in 1..20 && targetsValid &&
-        (e.mode != ExerciseMode.REPS || minimum.toIntOrNull()?.let { m -> m in 1..(parsedTargets.filterNotNull().minOrNull() ?: 999) } == true) &&
         seconds.toIntOrNull()?.let { it in 1..86400 } == true && rest.toIntOrNull()?.let { it in 0..3600 } == true &&
         restAfter.toIntOrNull()?.let { it in 0..3600 } == true &&
         limit.toIntOrNull()?.let { it in 0..86400 } == true && parseKilograms(increment)?.let { it in 1..100000 } == true &&
@@ -105,22 +104,25 @@ private val ExerciseSaver = Saver<Exercise, String>(save = { Json.encodeToString
                 }
                 NumericField("Liczba serii (1–20)", sets, { sets = it })
                 if (e.mode == ExerciseMode.REPS) {
-                    OutlinedTextField(targets, { targets = it }, Modifier.fillMaxWidth(), label = { Text("Cel każdej serii") }, supportingText = { Text("Np. 8, 8, 8 lub jedna liczba dla wszystkich serii.") }, isError = !targetsValid, singleLine = true)
-                    NumericField("Dolny próg powtórzeń", minimum, { minimum = it })
-                    NumericField("Limit czasu serii (s), 0 = bez limitu", limit, { limit = it })
+                    OutlinedTextField(targets, { targets = it }, Modifier.fillMaxWidth(), textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily.Monospace), label = { Text("Cel każdej serii") }, supportingText = { Text("Np. 8, 8, 8 lub jedna liczba dla wszystkich serii.") }, isError = !targetsValid, singleLine = true)
+                    NumericField("Czas serii (s), 0 = domyślnie ${WorkoutPreparation.REP_SET_ESTIMATE_SECONDS} s", limit, { limit = it })
                 }
                 if (e.mode == ExerciseMode.TIME) {
                     NumericField("Czas każdej serii (sekundy)", seconds, { seconds = it })
                     NumericField("Krok zwiększenia czasu (sekundy)", timeIncrement, { timeIncrement = it })
                 }
                 if (e.mode != ExerciseMode.NOTE) {
+                    LoadEditorButton(e.copy(weightGrams = parseKilograms(weight)), true) { changed ->
+                        e = changed
+                        weight = kilograms(changed.weightGrams)
+                    }
                     SettingRow("Osobno lewa i prawa", "Ten sam cel i ciężar, dwa osobne wyniki", e.unilateral) { e = e.copy(unilateral = it) }
                     SettingRow("Dodatkowy ciężar", value = e.weighted) { e = e.copy(weighted = it) }
                     if (e.weighted) {
-                        OutlinedTextField(weight, { weight = it }, Modifier.fillMaxWidth(), label = { Text("Ciężar początkowy (opcjonalnie)") }, suffix = { Text("kg") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                        OutlinedTextField(weight, { weight = it }, Modifier.fillMaxWidth(), label = { Text("Ciężar początkowy (opcjonalnie)") }, suffix = { Text("kg") }, textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily.Monospace), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
                         if (e.mode == ExerciseMode.REPS) {
                             SettingRow("Progresja ciężaru", "Podwyżka po osiągnięciu wszystkich celów", e.progression) { e = e.copy(progression = it) }
-                            if (e.progression) OutlinedTextField(increment, { increment = it }, Modifier.fillMaxWidth(), label = { Text("Krok progresji") }, suffix = { Text("kg") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                            if (e.progression) OutlinedTextField(increment, { increment = it }, Modifier.fillMaxWidth(), label = { Text("Krok progresji") }, suffix = { Text("kg") }, textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily.Monospace), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
                         }
                     }
                 }
@@ -139,7 +141,7 @@ private val ExerciseSaver = Saver<Exercise, String>(save = { Json.encodeToString
                 PrimaryButton("Gotowe", enabled = valid, icon = Icons.Rounded.Check) {
                     val n = count!!
                     val goals = if (e.mode == ExerciseMode.REPS) if (parsedTargets.size == 1) List(n) { parsedTargets[0]!! } else parsedTargets.filterNotNull() else List(n) { 0 }
-                    onSave(e.copy(sets = n, targets = goals, repMin = minimum.toIntOrNull() ?: 0, seconds = seconds.toInt(), restSeconds = rest.toInt(), restAfterSeconds = restAfter.toInt(), repLimitSeconds = limit.toInt(),
+                    onSave(e.copy(sets = n, targets = goals, seconds = seconds.toInt(), restSeconds = rest.toInt(), restAfterSeconds = restAfter.toInt(), repLimitSeconds = limit.toInt(),
                         secondsEditedAt = if (seconds.toInt() != initial.seconds) System.currentTimeMillis() else initial.secondsEditedAt,
                         weightGrams = if (e.weighted) parseKilograms(weight) else null, incrementGrams = parseKilograms(increment)!!, incrementSeconds = timeIncrement.toInt()), linked)
                 }
@@ -150,5 +152,5 @@ private val ExerciseSaver = Saver<Exercise, String>(save = { Json.encodeToString
 }
 
 @Composable private fun NumericField(label: String, value: String, onChange: (String) -> Unit) {
-    OutlinedTextField(value, onChange, Modifier.fillMaxWidth(), label = { Text(label) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+    OutlinedTextField(value, onChange, Modifier.fillMaxWidth(), label = { Text(label) }, textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily.Monospace), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
 }

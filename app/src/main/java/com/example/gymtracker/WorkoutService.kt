@@ -4,6 +4,7 @@ import android.app.*
 import android.content.*
 import android.media.AudioAttributes
 import android.media.MediaPlayer
+import android.media.SoundPool
 import android.os.*
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -38,7 +39,8 @@ class WorkoutService : Service() {
                 if (previous?.id != current?.id || previous?.index != current?.index || current == null ||
                     current.paused || current.waiting || !settings.voice) stopNarration()
                 val signalled = WorkoutSignals.shouldSignal(previous, current)
-                if (signalled) signal(settings)
+                if (signalled) signal(settings, current)
+                else if (!settings.sound) releaseBell()
                 if (settings.voice) {
                     // Re-enabling also picks up a voice installed while this workout was running.
                     if (voiceEnabled == false) { speaker?.close(); speaker = null }
@@ -56,6 +58,14 @@ class WorkoutService : Service() {
             }
         }
         scope.launch {
+            combine(app.repository.state, app.preferences.state) { data, prefs ->
+                data.active?.takeIf { prefs.sound && WorkoutSignals.needsReminder(it) }?.let { it.id to it.current!!.id }
+            }.distinctUntilChanged().collectLatest { key ->
+                if (key == null) return@collectLatest
+                playReminders(key.first, key.second)
+            }
+        }
+        scope.launch {
             val data = app.repository.state.first { it.loaded || it.error != null }
             if (data.error != null) { stopSelf(); return@launch }
             while (isActive) {
@@ -67,7 +77,7 @@ class WorkoutService : Service() {
                     app.repository.change(before.id, before.revision) { WorkoutEngine.tick(it, System.currentTimeMillis(), now) }
                 }
                 val session = if (expired) app.repository.active() else app.repository.state.value.active
-                val needsLock = session?.let { !it.paused && !it.waiting && it.deadlineMs != null } == true
+                val needsLock = session?.let { (!it.paused && !it.waiting && it.deadlineMs != null) || (app.preferences.state.value.sound && WorkoutSignals.needsReminder(it)) } == true
                 if (needsLock && wakeLock?.isHeld != true) {
                     wakeLock = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "GymTracker:interval").apply { acquire(86_410_000L) }
                 } else if (!needsLock) releaseWakeLock()
@@ -116,16 +126,52 @@ class WorkoutService : Service() {
         Intent(this, WorkoutService::class.java).setAction(action).putExtra("session", s.id).putExtra("revision", s.revision),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
-    private fun signal(settings: AppPreferences) {
+    private val soundAttributes = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_MEDIA)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+        .build()
+
+    private suspend fun playReminders(sessionId: String, stepId: String) {
+        val pool = SoundPool.Builder().setMaxStreams(1).setAudioAttributes(soundAttributes).build()
+        try {
+            val loaded = CompletableDeferred<Boolean>()
+            pool.setOnLoadCompleteListener { _, _, status -> loaded.complete(status == 0) }
+            val alarm = pool.load(this, R.raw.overdue_alarm, 1)
+            if (alarm == 0 || !loaded.await()) {
+                android.util.Log.w("WorkoutService", "Could not load overdue alarm")
+                return
+            }
+            while (currentCoroutineContext().isActive) {
+                val active = app.repository.state.value.active
+                if (active?.id != sessionId || active.current?.id != stepId ||
+                    !app.preferences.state.value.sound || !WorkoutSignals.needsReminder(active)) return
+                val elapsed = SystemClock.elapsedRealtime() - active.stageStartedMs
+                // The sample includes the gap and lasts exactly one second. Loop it without
+                // draining and restarting the output device between consecutive signals.
+                val loop = WorkoutSignals.loopReminder(elapsed)
+                val stream = pool.play(alarm, 1f, 1f, 1, if (loop) -1 else 0, 1f)
+                if (loop && stream != 0) awaitCancellation()
+                delay(WorkoutSignals.reminderDelayMs(elapsed))
+            }
+        } finally {
+            pool.release()
+        }
+    }
+
+    private fun createPlayer(sound: Int): MediaPlayer? {
+        val player = MediaPlayer.create(this, sound, soundAttributes, 0) ?: return null
+        player.setWakeMode(this, PowerManager.PARTIAL_WAKE_LOCK)
+        player.setVolume(1f, 1f)
+        return player
+    }
+
+    private fun signal(settings: AppPreferences, current: WorkoutSession?) {
         releaseBell()
-        if (settings.sound) runCatching {
-            val attributes = AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_NOTIFICATION_EVENT)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                .build()
-            val player = MediaPlayer.create(this, R.raw.workout_bell, attributes, 0) ?: return@runCatching
+        // The reminder loop owns the expiry sound. Vibrate only once at expiry.
+        if (settings.sound && !WorkoutSignals.needsReminder(current)) runCatching {
+            val sound = if (current?.current?.kind == StepKind.REST) R.raw.rest_bell else R.raw.workout_bell
+            val player = createPlayer(sound) ?: return@runCatching
             bell = player
-            player.setWakeMode(this, PowerManager.PARTIAL_WAKE_LOCK)
             player.setOnCompletionListener { completed -> if (bell === completed) releaseBell() }
             player.setOnErrorListener { failed, _, _ -> if (bell === failed) releaseBell(); true }
             player.start()

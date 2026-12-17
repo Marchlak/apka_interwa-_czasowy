@@ -67,7 +67,7 @@
           "restSeconds": 180,
           "alternativeName": "Dipy",
           "alternativeId": "6c7c0c46-5cbe-5829-a71f-a8b14a24b050",
-          "alternativeWeighted": false,
+          "alternativeWeighted": true,
           "note": "Możesz wykonywać zamiennie z dipami, np. co drugi trening.",
           "restAfterSeconds": 120
         },
@@ -213,9 +213,10 @@
           ],
           "restSeconds": 90,
           "unilateral": true,
-          "weighted": false,
+          "weighted": true,
           "progression": false,
-          "restAfterSeconds": 90
+          "restAfterSeconds": 90,
+          "weightGrams": 0
         },
         {
           "entryId": "a0d7f37b-076f-52da-b48b-5fe73c118d11",
@@ -236,22 +237,6 @@
           "note": "Oryginalny zakres: 15–20 s na stronę.",
           "progression": false,
           "restAfterSeconds": 90
-        },
-        {
-          "entryId": "e0465083-6d2a-501b-a4da-42e4c79515b5",
-          "exerciseId": "e6c1e170-bd19-59d1-9134-eef6a11b6aa0",
-          "name": "Core, stopy i guma",
-          "sets": 1,
-          "repMin": 6,
-          "targets": [
-            0
-          ],
-          "restSeconds": 0,
-          "mode": "NOTE",
-          "weighted": false,
-          "note": "Core/brzuch oraz ćwiczenia ze stopą i gumą. Oryginalny plan nie podaje konkretnych ćwiczeń ani objętości; ten punkt możesz samodzielnie rozwinąć w edytorze.",
-          "progression": false,
-          "restAfterSeconds": 0
         }
       ]
     },
@@ -290,9 +275,10 @@
             8
           ],
           "restSeconds": 180,
-          "weighted": false,
+          "weighted": true,
           "progression": false,
-          "restAfterSeconds": 120
+          "restAfterSeconds": 120,
+          "weightGrams": 0
         },
         {
           "entryId": "e6244b2d-8673-555a-a58e-7fb4ad42e91a",
@@ -363,11 +349,15 @@
             12
           ],
           "restSeconds": 120,
-          "weighted": false,
+          "weighted": true,
           "group": "574499ab-9e85-5aaf-9278-974e26d2edf8",
           "note": "Seria łączona: triceps → biceps → przerwa.",
           "progression": false,
-          "restAfterSeconds": 90
+          "restAfterSeconds": 90,
+          "extraLoads": {
+            "bandGrams": 0
+          },
+          "weightGrams": 0
         },
         {
           "entryId": "a1348614-5c4f-522e-bd18-5dbd812993fd",
@@ -491,22 +481,6 @@
           "weighted": false,
           "progression": false,
           "restAfterSeconds": 90
-        },
-        {
-          "entryId": "c0091024-57d9-5dde-9791-d6bb7eaaa11b",
-          "exerciseId": "e6c1e170-bd19-59d1-9134-eef6a11b6aa0",
-          "name": "Core, stopy i guma",
-          "sets": 1,
-          "repMin": 6,
-          "targets": [
-            0
-          ],
-          "restSeconds": 0,
-          "mode": "NOTE",
-          "weighted": false,
-          "note": "Core/brzuch oraz ćwiczenia ze stopą i gumą. Oryginalny plan nie podaje konkretnych ćwiczeń ani objętości; ten punkt możesz samodzielnie rozwinąć w edytorze.",
-          "progression": false,
-          "restAfterSeconds": 0
         }
       ]
     }

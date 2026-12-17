@@ -29,14 +29,12 @@ object WorkoutPreparation {
         WorkoutEngine.compile(plan).forEach { step ->
             if (step.kind == StepKind.REST) {
                 rest += step.seconds
-            } else if (step.seconds > 0) {
-                work += step.seconds
             } else if (exercises.getValue(step.entryId).mode == ExerciseMode.NOTE) {
                 work += CHECKLIST_ESTIMATE_SECONDS
                 checklistSteps++
             } else {
-                work += REP_SET_ESTIMATE_SECONDS
-                repSets++
+                work += step.seconds
+                if (exercises.getValue(step.entryId).usesEstimatedTime) repSets++
             }
         }
         return WorkoutDuration(work, rest, repSets, checklistSteps)

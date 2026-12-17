@@ -11,6 +11,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
@@ -27,7 +28,7 @@ import com.example.gymtracker.domain.*
                 Icon(Icons.Rounded.Timer, null, tint = Accent)
                 Column(Modifier.weight(1f)) {
                     Text(if (after) "Przerwa przed następnym ćwiczeniem" else "Przerwa między seriami", style = MaterialTheme.typography.bodyMedium)
-                    Text(if (seconds == 0) "Bez przerwy" else "$seconds s · ${clockText(seconds.toLong())}", color = Accent)
+                    Text(if (seconds == 0) "Bez przerwy" else "$seconds s · ${clockText(seconds.toLong())}", color = Accent, fontFamily = FontFamily.Monospace)
                 }
                 Icon(Icons.Rounded.Edit, "Ustaw przerwę", tint = Muted)
             }
@@ -43,15 +44,21 @@ import com.example.gymtracker.domain.*
 }
 
 @Composable fun WorkoutRestDialog(seconds: Int, busy: Boolean, onDismiss: () -> Unit, onSave: (Int) -> Unit,
-    exerciseName: String = "", betweenExercises: Boolean = false, tagPrefix: String = "workout-rest", duringWorkout: Boolean = true) {
-    var value by rememberSaveable { mutableStateOf(seconds.toString()) }
+    exerciseName: String = "", betweenExercises: Boolean = false, tagPrefix: String = "workout-rest", duringWorkout: Boolean = true, onTypeChange: ((Boolean) -> Unit)? = null) {
+    var value by rememberSaveable(betweenExercises, exerciseName) { mutableStateOf(seconds.toString()) }
     val parsed = value.toIntOrNull()?.takeIf { it in 0..3600 }
     AlertDialog(onDismissRequest = onDismiss, title = { Text(if (betweenExercises) "Przerwa między ćwiczeniami" else "Przerwa między seriami") }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (onTypeChange != null) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(false, true).forEach { after ->
+                    FilterChip(betweenExercises == after, { onTypeChange(after) },
+                        label = { Text(if (after) "Między ćwiczeniami" else "Między seriami") })
+                }
+            }
             if (exerciseName.isNotBlank()) Text(exerciseName, color = Accent)
             OutlinedTextField(value, { value = it }, Modifier.fillMaxWidth().testTag("$tagPrefix-seconds"),
                 label = { Text("Czas (s)") }, singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), isError = parsed == null,
+                textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily.Monospace), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), isError = parsed == null,
                 supportingText = if (parsed == null) { { Text("Wpisz liczbę od 0 do 3600.") } } else null)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedButton({ value = ((parsed ?: seconds) - 5).coerceAtLeast(0).toString() },
@@ -80,7 +87,7 @@ fun workoutDurationText(seconds: Long): String {
     Row(Modifier.fillMaxWidth().testTag("workout-duration"), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("Szacowany czas treningu", color = Muted, style = MaterialTheme.typography.bodyMedium)
-            Text("Około ${workoutDurationText(duration.totalSeconds)}", style = MaterialTheme.typography.titleLarge, color = Accent)
+            Text("Około ${workoutDurationText(duration.totalSeconds)}", style = MaterialTheme.typography.titleLarge, fontFamily = FontFamily.Monospace, color = Accent)
         }
         IconButton({ details = true }) { Icon(Icons.Rounded.Info, "Jak obliczono czas?", tint = Muted) }
     }
@@ -88,7 +95,7 @@ fun workoutDurationText(seconds: Long): String {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Ćwiczenia i rozgrzewka: ${workoutDurationText(duration.workSeconds)}")
             Text("Przerwy: ${workoutDurationText(duration.restSeconds)}")
-            if (duration.estimatedRepSets > 0) Text("Serie na powtórzenia bez timera: przyjęto ${WorkoutPreparation.REP_SET_ESTIMATE_SECONDS} s na serię.")
+            if (duration.estimatedRepSets > 0) Text("Domyślny czas serii na powtórzenia to ${WorkoutPreparation.REP_SET_ESTIMATE_SECONDS} s. Po tym czasie alarm przypomina o zapisie coraz częściej, aż do jednego sygnału na sekundę.")
             if (duration.estimatedChecklistSteps > 0) Text("Ćwiczenia odhaczane: przyjęto ${WorkoutPreparation.CHECKLIST_ESTIMATE_SECONDS} s na punkt.")
             Text("Czas nie obejmuje dodatkowych pauz ani oczekiwania na potwierdzenie.", color = Muted)
         }

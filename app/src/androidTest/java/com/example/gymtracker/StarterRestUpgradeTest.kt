@@ -17,6 +17,41 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class StarterRestUpgradeTest {
+    @Test fun coreRemovalKeepsOtherEntriesCopiesAndSessionSnapshots(): Unit = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<GymApplication>()
+        val name = "core-upgrade-${newId()}.db"
+        val seed = Json.decodeFromString<SeedPlans>(context.assets.open("starter-plans.json").bufferedReader().use { it.readText() })
+        val core = Exercise(name = "Core, stopy i guma", mode = ExerciseMode.NOTE, sets = 1, weighted = false,
+            exerciseId = "e6c1e170-bd19-59d1-9134-eef6a11b6aa0", entryId = "e0465083-6d2a-501b-a4da-42e4c79515b5")
+        val own = core.copy(entryId = newId())
+        val a = seed.plans[1].let { it.copy(exercises = it.exercises + core + own) }
+        val b = seed.plans[3].let { it.copy(exercises = it.exercises + core.copy(entryId = "c0091024-57d9-5dde-9791-d6bb7eaaa11b")) }
+        val copy = a.copy(id = newId())
+        val previous = b.copy(exercises = b.exercises.map { if (it.requiresWeight) it.copy(weightGrams = 20000) else it })
+        val history = WorkoutEngine.finish(WorkoutEngine.start(previous, 1, 1, "test"), 100)
+        val db = Room.databaseBuilder(context, WorkoutDatabase::class.java, name).build()
+        try {
+            val dao = db.workouts()
+            for (key in listOf("starter-v1", "starter-rests-v2", "starter-exercise-loads")) dao.putMetadata(MetadataRow(key, "imported"))
+            listOf(a, b, copy).forEachIndexed { index, p -> dao.putPlan(PlanRow(p.id, Json.encodeToString(p), index.toLong())) }
+            dao.putSession(SessionRow(history.id, Json.encodeToString(history), history.startedAt, history.finishedAt))
+        } finally { db.close() }
+
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val repo = LocalWorkoutRepository(context, scope, name)
+        try {
+            val data = withTimeout(10000) { repo.state.first { it.loaded || it.error != null } }
+            assertNull(data.error)
+            assertEquals(listOf(a.copy(exercises = seed.plans[1].exercises + own), seed.plans[3], copy), data.plans)
+            assertEquals(listOf(history), data.history)
+            assertEquals("removed", repo.database.workouts().metadata("starter-remove-core-v1"))
+        } finally {
+            scope.cancel()
+            repo.database.close()
+            context.deleteDatabase(name)
+        }
+    }
+
     @Test fun existingPlansUpgradeOnceWithoutChangingSessionsWeightsOrCustomExercises(): Unit = runBlocking {
         val context = ApplicationProvider.getApplicationContext<GymApplication>()
         val name = "rest-upgrade-${newId()}.db"

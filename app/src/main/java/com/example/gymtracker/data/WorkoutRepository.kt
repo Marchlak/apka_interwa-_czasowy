@@ -92,6 +92,46 @@ class LocalWorkoutRepository(private val context: Context, private val scope: Co
                         }
                         dao.putMetadata(MetadataRow("starter-rests-v2", "imported"))
                     }
+                    if (dao.metadata("starter-exercise-loads") == null) {
+                        for (template in seed.plans) {
+                            val row = dao.plan(template.id) ?: continue
+                            val saved = json.decodeFromString<WorkoutPlan>(row.content)
+                            val defaults = template.exercises.associateBy { it.entryId }
+                            val updated = saved.copy(exercises = saved.exercises.map { e ->
+                                val preset = defaults[e.entryId]?.takeIf { it.exerciseId == e.exerciseId } ?: return@map e
+                                val enableKg = preset.weighted && preset.weightGrams == 0 && !e.weighted
+                                e.copy(
+                                    weighted = e.weighted || enableKg,
+                                    weightGrams = if (enableKg) e.weightGrams ?: 0 else e.weightGrams,
+                                    alternativeWeighted = e.alternativeWeighted ||
+                                        (preset.alternativeWeighted && preset.alternativeId == e.alternativeId),
+                                    extraLoads = e.extraLoads.copy(bandGrams = e.extraLoads.bandGrams ?: preset.extraLoads.bandGrams),
+                                )
+                            })
+                            if (updated != saved) dao.putPlan(row.copy(content = json.encodeToString(updated)))
+                        }
+                        dao.putMetadata(MetadataRow("starter-exercise-loads", "imported"))
+                    }
+                    if (dao.metadata("starter-remove-core-v1") == null) {
+                        // Only the two original checklist entries. Copies, renamed exercises and
+                        // session snapshots must remain intact, including their original order.
+                        val retiredEntries = mapOf(
+                            "5184ae3b-099f-5d31-9ab6-f682bea928fb" to "e0465083-6d2a-501b-a4da-42e4c79515b5",
+                            "d96844bf-9eff-5259-996a-5c55adb81467" to "c0091024-57d9-5dde-9791-d6bb7eaaa11b",
+                        )
+                        for ((planId, entryId) in retiredEntries) {
+                            val row = dao.plan(planId) ?: continue
+                            val plan = json.decodeFromString<WorkoutPlan>(row.content)
+                            val kept = plan.exercises.filterNot {
+                                it.entryId == entryId && it.exerciseId == "e6c1e170-bd19-59d1-9134-eef6a11b6aa0" &&
+                                    it.mode == ExerciseMode.NOTE && it.name == "Core, stopy i guma"
+                            }
+                            if (kept.size != plan.exercises.size) {
+                                dao.putPlan(row.copy(content = json.encodeToString(plan.copy(exercises = kept))))
+                            }
+                        }
+                        dao.putMetadata(MetadataRow("starter-remove-core-v1", "removed"))
+                    }
                     dao.active()?.let { row ->
                         val old = json.decodeFromString<WorkoutSession>(row.content)
                         val recovered = WorkoutEngine.recover(old, SystemClock.elapsedRealtime(), boot)
@@ -140,6 +180,28 @@ class LocalWorkoutRepository(private val context: Context, private val scope: Co
     }
     override suspend fun deletePlan(id: String) { ready.await(); dao.deletePlan(id) }
 
+    suspend fun setExerciseLoads(planId: String, edited: Exercise) {
+        ready.await()
+        weightWrites.withLock {
+            database.withTransaction {
+                val row = checkNotNull(dao.plan(planId))
+                val plan = json.decodeFromString<WorkoutPlan>(row.content)
+                val entry = plan.exercises.single { it.entryId == edited.entryId }
+                val updated = when (edited.exerciseId) {
+                    entry.exerciseId -> entry.copy(weighted = edited.weighted, weightGrams = edited.weightGrams, extraLoads = edited.extraLoads)
+                    entry.alternativeId -> entry.copy(alternativeWeighted = edited.weighted, alternativeLoads = edited.extraLoads)
+                    else -> error("Ćwiczenie zostało zmienione.")
+                }
+                val changed = plan.copy(exercises = plan.exercises.map { if (it.entryId == entry.entryId) updated else it })
+                dao.putPlan(row.copy(content = json.encodeToString(changed)))
+                edited.weightGrams?.takeIf { edited.weighted }?.let {
+                    val weight = PreparedWeight(it, System.currentTimeMillis())
+                    dao.putMetadata(MetadataRow("prepared-weight:${edited.exerciseId}", json.encodeToString(weight)))
+                }
+            }
+        }
+    }
+
     suspend fun setExerciseRests(planId: String, entryId: String, seconds: Int, afterSeconds: Int) {
         require(seconds in 0..3600 && afterSeconds in 0..3600)
         ready.await()
@@ -151,7 +213,7 @@ class LocalWorkoutRepository(private val context: Context, private val scope: Co
     }
 
     /** Commit the timer and this plan entry together; a timer transition cannot target another exercise. */
-    suspend fun setRestDuration(sessionId: String, stepId: String, seconds: Int) {
+    suspend fun setRestDuration(sessionId: String, stepId: String, seconds: Int, entryId: String? = null, betweenExercises: Boolean? = null) {
         require(seconds in 0..3600)
         ready.await()
         mutex.withLock {
@@ -159,10 +221,13 @@ class LocalWorkoutRepository(private val context: Context, private val scope: Co
                 val current = dao.session(sessionId)?.let { json.decodeFromString<WorkoutSession>(it.content) } ?: return@withTransaction
                 val step = current.current ?: return@withTransaction
                 check(current.active && step.id == stepId) { "Etap treningu już się zmienił. Ustaw przerwę ponownie." }
-                val updated = WorkoutEngine.setRestDuration(current, seconds, System.currentTimeMillis(), SystemClock.elapsedRealtime())
+                val owner = entryId ?: step.entryId
+                val after = betweenExercises ?: current.isExerciseRest(step)
+                check(current.plan.exercises.any { it.entryId == owner })
+                val updated = WorkoutEngine.setRestDuration(current, seconds, System.currentTimeMillis(), SystemClock.elapsedRealtime(), owner, after)
                 put(updated)
-                updateExerciseRests(current.plan.id, step.entryId) { exercise ->
-                    if (current.isExerciseRest(step)) exercise.copy(restAfterSeconds = seconds)
+                updateExerciseRests(current.plan.id, owner) { exercise ->
+                    if (after) exercise.copy(restAfterSeconds = seconds)
                     else exercise.copy(restSeconds = seconds, restAfterSeconds = exercise.restAfter())
                 }
             }

@@ -10,6 +10,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.gymtracker.domain.*
 import com.example.gymtracker.ui.GymTheme
 import com.example.gymtracker.ui.SetupScreen
+import com.example.gymtracker.ui.PlansScreen
+import com.example.gymtracker.data.AppData
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -18,6 +20,51 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class WorkoutPreparationUiTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun unsetRdlOffersSetupOrDirectEditingOnPlanCard() {
+        val rdl = Exercise(name = "RDL")
+        val plan = WorkoutPlan(name = "DÓŁ B", exercises = listOf(rdl))
+        var started: WorkoutPlan? = null
+        var saved: Pair<String, Exercise>? = null
+        compose.setContent {
+            GymTheme {
+                PlansScreen(AppData(plans = listOf(plan)), false, {}, { started = it }, {}, {}, {},
+                    onLoadChange = { id, e -> saved = id to e })
+            }
+        }
+        compose.onNodeWithText("Start").assertDoesNotExist()
+        compose.onNodeWithText("Wpisz").assertIsDisplayed()
+        compose.onNodeWithText("Uzupełnij ciężary").assertIsEnabled().performClick()
+        compose.runOnIdle { assertEquals(rdl, started!!.missingWeights.single()) }
+        compose.onNodeWithTag("plan-load-${rdl.entryId}").performClick()
+        compose.onNodeWithText("Zapisz").assertIsNotEnabled()
+        compose.onNode(hasSetTextAction()).performTextReplacement("42,5")
+        compose.onNodeWithText("Zapisz").performClick()
+        compose.runOnIdle { assertEquals(plan.id to rdl.copy(weightGrams = 42_500), saved) }
+    }
+
+    @Test fun invalidWeightNamesExerciseAndFocusesItsField() {
+        val rdl = Exercise(name = "RDL")
+        val other = Exercise(name = "Inne")
+        val plan = WorkoutPlan(exercises = listOf(rdl, other))
+        var started: WorkoutPlan? = null
+        compose.setContent {
+            GymTheme { SetupScreen(plan, emptyList(), emptyMap(), false, { _, _, _ -> }, { _, _ -> }, {}, { started = it }) }
+        }
+        val field = compose.onNodeWithTag("prepared-weight-${rdl.exerciseId}")
+        field.performScrollTo().performTextReplacement("1,2,3")
+        compose.onNodeWithText("Zaczynam trening").assertDoesNotExist()
+        compose.onNodeWithText("Popraw pole „Ciężar” · RDL").performScrollTo().performClick()
+        field.assertIsFocused().assertIsDisplayed().performTextClearance()
+        compose.onNodeWithText("Uzupełnij ciężary").performScrollTo().performClick()
+        field.assertIsFocused().assertIsDisplayed().performTextReplacement("0")
+        field.assertIsFocused()
+        compose.onNodeWithText("Uzupełnij ciężary").performScrollTo().performClick()
+        compose.onNodeWithTag("prepared-weight-${other.exerciseId}").assertIsFocused().assertIsDisplayed().performTextReplacement("12,5")
+        compose.runOnIdle { assertNull(started) }
+        compose.onNodeWithText("Zaczynam trening").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(listOf(0, 12500), started!!.exercises.map { it.weightGrams }) }
+    }
 
     @Test fun individualRestSettingsUpdateEstimateAndStartedPlanIndependently() {
         val a = Exercise(name = "Przysiad", sets = 2, weightGrams = 20000, restSeconds = 120, restAfterSeconds = 180)

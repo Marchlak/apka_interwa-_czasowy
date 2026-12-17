@@ -39,16 +39,42 @@ data class Exercise(
     val alternativeName: String? = null,
     val alternativeId: String? = null,
     val alternativeWeighted: Boolean = false,
+    val extraLoads: ExtraLoads = ExtraLoads(),
+    val alternativeLoads: ExtraLoads = ExtraLoads(),
 ) {
+    val requiresWeight: Boolean get() = weighted && mode != ExerciseMode.NOTE
+    val startingWeight: Int? get() = if (requiresWeight) weightGrams else null
     val isWarmup: Boolean get() = mode == ExerciseMode.TIME && name.trim().equals("Rozgrzewka", ignoreCase = true)
-    val effectiveWorkTransition: Transition get() = if (isWarmup) Transition.AUTO else workTransition
+    val usesEstimatedTime: Boolean get() = mode == ExerciseMode.REPS && repLimitSeconds == 0
+    val effectiveWorkTransition: Transition get() = when {
+        isWarmup -> Transition.AUTO
+        usesEstimatedTime -> Transition.CONFIRM // A suggested duration must never submit a set.
+        else -> workTransition
+    }
     fun restAfter(): Int = restAfterSeconds ?: restSeconds
     fun target(set: Int): Int = targets.getOrElse(set) { targets.lastOrNull() ?: 8 }
     fun duration(): Int = when (mode) {
         ExerciseMode.TIME -> seconds
-        ExerciseMode.REPS -> repLimitSeconds
+        ExerciseMode.REPS -> if (usesEstimatedTime) WorkoutPreparation.REP_SET_ESTIMATE_SECONDS else repLimitSeconds
         ExerciseMode.NOTE -> 0
     }
+}
+
+@Serializable
+data class ExtraLoads(
+    val bandGrams: Int? = null,
+    val custom: CustomLoad? = null,
+) {
+    init { require(bandGrams == null || bandGrams in 0..2_000_000) }
+    fun labels(): List<String> = listOfNotNull(
+        bandGrams?.let { "Guma ${kilograms(it)} kg" },
+        custom?.let { "${kilograms(it.thousandths)} ${it.unit}" },
+    )
+}
+
+@Serializable
+data class CustomLoad(val unit: String, val thousandths: Int) {
+    init { require(unit.isNotBlank() && unit.length <= 24 && thousandths in 0..2_000_000) }
 }
 
 @Serializable
@@ -56,7 +82,7 @@ data class WorkoutPlan(
     val id: String = newId(), val name: String = "Mój trening", val subtitle: String = "Plan własny",
     val note: String = "", val exercises: List<Exercise> = emptyList(), val updatedAt: Long = 0,
 ) {
-    val missingWeights: Int get() = exercises.count { it.weighted && it.weightGrams == null }
+    val missingWeights: List<Exercise> get() = exercises.filter { it.requiresWeight && it.weightGrams == null }
 
     fun linkedExercises(entry: Exercise): List<Exercise> {
         val group = entry.group ?: return emptyList()

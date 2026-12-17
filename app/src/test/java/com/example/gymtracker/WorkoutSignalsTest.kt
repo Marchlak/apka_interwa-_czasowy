@@ -8,6 +8,26 @@ class WorkoutSignalsTest {
     private val exercise = Exercise(weighted = false, sets = 3, restSeconds = 10)
     private fun start(e: Exercise = exercise) = WorkoutEngine.start(WorkoutPlan(exercises = listOf(e)), 10000, 1000, "boot")
 
+    @Test fun `alarm intervals decrease to one second and remain there`() {
+        var elapsed = 0L
+        val times = List(8) {
+            elapsed += WorkoutSignals.reminderDelayMs(elapsed)
+            elapsed
+        }
+        assertEquals(listOf(5000L, 9000L, 12000L, 14000L, 15000L, 16000L, 17000L, 18000L), times)
+        assertFalse(WorkoutSignals.loopReminder(13_999))
+        assertTrue(WorkoutSignals.loopReminder(14_000))
+        assertTrue(WorkoutSignals.loopReminder(3_600_000))
+        assertEquals(1000L, WorkoutSignals.reminderDelayMs(3_600_000))
+    }
+
+    @Test fun `late wakeup or service restart skips missed alarms without doubling up`() {
+        assertEquals(4800L, WorkoutSignals.reminderDelayMs(200))
+        assertEquals(2500L, WorkoutSignals.reminderDelayMs(6500))
+        assertEquals(1000L, WorkoutSignals.reminderDelayMs(11900))
+        assertEquals(1000L, WorkoutSignals.reminderDelayMs(14900))
+    }
+
     @Test fun `signals first stage manual rest automatic work and return once`() {
         val work = start()
         val rest = WorkoutEngine.complete(work, 11000, 2000, reps = 8)
@@ -89,6 +109,7 @@ class WorkoutSignalsTest {
         val work = WorkoutEngine.startTimer(start(exercise.copy(sets = 1, mode = ExerciseMode.TIME, seconds = 10, workTransition = Transition.AUTO)), 1000)
         val finished = WorkoutEngine.tick(work, 20000, 11000)
         assertFalse(finished.active)
+        assertFalse(WorkoutSignals.needsReminder(finished))
         assertTrue(WorkoutSignals.shouldSignal(work, finished))
         assertTrue(WorkoutSignals.shouldSignal(work, null))
         assertFalse(WorkoutSignals.shouldSignal(finished, null))

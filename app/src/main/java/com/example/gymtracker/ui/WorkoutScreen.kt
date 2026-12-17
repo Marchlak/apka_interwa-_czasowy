@@ -1,7 +1,15 @@
 package com.example.gymtracker.ui
 
+import androidx.activity.compose.BackHandler
 import android.os.SystemClock
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -9,7 +17,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.Undo
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -17,6 +26,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.testTag
@@ -31,12 +43,14 @@ import com.example.gymtracker.domain.*
 import kotlinx.coroutines.delay
 
 @Composable fun WorkoutScreen(session: WorkoutSession, history: List<WorkoutSession>, busy: Boolean,
-    onChange: ((WorkoutSession) -> WorkoutSession) -> Unit, onHistory: () -> Unit, onRestDuration: (Int) -> Unit) {
+    onChange: ((WorkoutSession) -> WorkoutSession) -> Unit, onHistory: () -> Unit, onRestDuration: (String, Boolean, Int) -> Unit) {
     var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     LaunchedEffect(session.id) { while (true) { now = SystemClock.elapsedRealtime(); delay(100) } }
     val step = session.current ?: return
     val exercise = session.exercise() ?: return
     val rest = step.kind == StepKind.REST
+    val warmup = !rest && exercise.isWarmup
+    val blueTimer = rest || warmup
     val previousExercise = remember(exercise.entryId, exercise.exerciseId, exercise.mode, history) {
         ExerciseHistory.latest(exercise, history)
     }
@@ -45,235 +59,369 @@ import kotlinx.coroutines.delay
     var finish by remember { mutableStateOf(false) }
     var manual by remember { mutableStateOf(false) }
     var weight by remember { mutableStateOf(false) }
-    var editStep by remember { mutableStateOf<Step?>(null) }
-    var details by remember { mutableStateOf(false) }
+    var editStep by remember(step.id) { mutableStateOf<Step?>(null) }
+    var expandedExerciseId by rememberSaveable(session.id) { mutableStateOf<String?>(null) }
+    BackHandler(enabled = expandedExerciseId != null) { expandedExerciseId = null }
+    var description by remember(step.id) { mutableStateOf<Exercise?>(null) }
+    var warmupOptions by remember(step.id) { mutableStateOf(false) }
+    var weightUnlocked by remember(step.id) { mutableStateOf(false) }
     var editRest by rememberSaveable(step.id) { mutableStateOf(false) }
-    val workCount = session.steps.count { it.kind == StepKind.WORK }
-    val completeCount = session.results.size
-    val next = session.steps.drop(session.index + 1).firstOrNull { it.kind == StepKind.WORK && it.entryId !in session.skippedEntries }
-    val nextExercise = next?.let { session.exercise(it) }
-    val linked = remember(session.plan, exercise) { session.plan.linkedExercises(exercise) }
-    val upcomingLinked = remember(session.plan, nextExercise) { nextExercise?.let(session.plan::linkedExercises).orEmpty() }
-    val differentExercise = nextExercise != null && nextExercise.entryId != exercise.entryId
-    val previousNext = remember(nextExercise?.entryId, nextExercise?.exerciseId, nextExercise?.mode, differentExercise, history) {
-        nextExercise?.let { ExerciseHistory.latest(it, history, requireRecordedResult = differentExercise) }
+    val allWork = remember(session.steps) { session.steps.filter { it.kind == StepKind.WORK } }
+    val next = remember(session.steps, session.index, session.skippedEntries) {
+        session.steps.drop(session.index + 1).firstOrNull { it.kind == StepKind.WORK && it.entryId !in session.skippedEntries }
     }
+    val nextExercise = next?.let(session::exercise)
+    var editUpcoming by rememberSaveable(session.id) { mutableStateOf<String?>(null) }
+    val openUpcoming: (() -> Unit)? = if (next != null && nextExercise != null && nextExercise.mode != ExerciseMode.NOTE && !busy)
+        ({ editUpcoming = next.id }) else null
+    val focus = if (blueTimer) next ?: step else step
+    val shown = session.exercise(focus) ?: exercise
+    val previousNext = remember(nextExercise, history) { nextExercise?.let { ExerciseHistory.latest(it, history, requireRecordedResult = it.entryId != exercise.entryId) } }
     var showUpcomingHistory by rememberSaveable(step.id) { mutableStateOf(false) }
+    var editAfter by remember(step.id, editRest) { mutableStateOf(false) }
     val remaining = session.remaining(now)
-    val previousWork = session.steps.take(session.index).lastOrNull { it.kind == StepKind.WORK && it.id in session.results }
-
-    BoxWithConstraints(Modifier.fillMaxSize().testTag("workout-screen")) {
+    val timedWork = !rest && step.seconds > 0
+    val repSet = !rest && exercise.mode == ExerciseMode.REPS
+    val elapsedSeconds = if (repSet && session.waiting) {
+        step.seconds + (now - session.stageStartedMs).coerceAtLeast(0) / 1000
+    } else session.elapsed(now) / 1000
+    val time = if (timedWork) {
+        val elapsed = if (repSet) elapsedSeconds else elapsedSeconds.coerceAtMost(step.seconds.toLong())
+        "${shortClock(elapsed)} / ${shortClock(step.seconds.toLong())}"
+    } else shortClock(if (remaining != null) (remaining + 999) / 1000 else elapsedSeconds)
+    val previousWork = remember(session.steps, session.index, session.results) {
+        session.steps.take(session.index).lastOrNull { it.kind == StepKind.WORK && it.id in session.results }
+    }
+    val pause = { onChange { WorkoutEngine.pause(it, SystemClock.elapsedRealtime()) } }
+    val position = session.results.size
+    val secondaryActions: @Composable () -> Unit = {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            TextButton({ onChange { WorkoutEngine.complete(it, System.currentTimeMillis(), SystemClock.elapsedRealtime(), omit = true) } },
+                Modifier.weight(1f).height(48.dp).testTag("omit-result"), enabled = !session.paused && !busy, contentPadding = PaddingValues(0.dp)) {
+                Text("Bez wyniku", color = Muted, fontSize = 13.sp)
+            }
+            key(session.id, step.id, session.stageStartedMs) {
+                HoldToSkipButton(!busy, Modifier.weight(1.4f).height(48.dp)) {
+                    onChange { WorkoutEngine.skipExercise(it, System.currentTimeMillis(), SystemClock.elapsedRealtime()) }
+                }
+            }
+        }
+    }
+    BoxWithConstraints(Modifier.fillMaxSize().background(Ink).testTag("workout-screen")) {
         val landscape = maxWidth > maxHeight
         val compact = maxHeight < 700.dp || LocalDensity.current.fontScale > 1.15f
-        val gap = if (compact) 4.dp else 12.dp
-        val title: @Composable () -> Unit = {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(if (rest) "Przerwa" else exercise.name, fontSize = (if (compact) 22 else 28).sp,
-                        lineHeight = (if (compact) 25 else 32).sp, fontWeight = FontWeight.Bold,
-                        maxLines = if (landscape) 1 else 2, overflow = TextOverflow.Ellipsis)
-                    if (!rest) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Seria ${step.set + 1} / ${exercise.sets}", color = Accent, fontSize = 16.sp, lineHeight = 20.sp, maxLines = 1)
-                            if (step.side != Side.BOTH) Text("${sideLabel(step.side)} strona", color = Info, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 1)
-                            if (linked.isNotEmpty()) Icon(Icons.Rounded.Link, "Seria łączona", tint = Warning, modifier = Modifier.size(16.dp))
-                        }
-                        if (!exercise.weighted) Text(exerciseLoadText(exercise), color = Info, fontSize = 12.sp, lineHeight = 16.sp)
-                        if (linked.isNotEmpty()) SupersetRound(linked, step, session.skippedEntries, upcoming = false)
-                        PreviousSeriesLine(previousExercise, step, Modifier.testTag("previous-workout-result"))
-                    }
+        val topBar: @Composable () -> Unit = {
+            Row(Modifier.fillMaxWidth().height(if (compact) 48.dp else 52.dp).background(Mantle), verticalAlignment = Alignment.CenterVertically) {
+                IconButton({ onChange { WorkoutEngine.previousStep(it, System.currentTimeMillis(), SystemClock.elapsedRealtime()) } },
+                    enabled = !busy && WorkoutEngine.canGoBackStep(session), modifier = Modifier.size(48.dp).testTag("previous-step")) {
+                    Icon(Icons.AutoMirrored.Rounded.Undo, "Cofnij o jeden etap")
                 }
-                if (!rest) {
-                    IconButton({ details = true }) { Icon(Icons.Rounded.Info, "Szczegóły ćwiczenia", tint = Muted, modifier = Modifier.size(20.dp)) }
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                    Text(session.plan.name, Modifier.weight(1f, fill = false), fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Figures("$position/${allWork.size}", Modifier.padding(start = 4.dp), 13, Muted)
                 }
-            }
-        }
-        val timer: @Composable (Modifier) -> Unit = { modifier ->
-            WorkoutTimer(session, exercise, rest, remaining, now, busy, compact, modifier,
-                onPause = { onChange { WorkoutEngine.pause(it, SystemClock.elapsedRealtime()) } },
-                onExtend = { onChange { WorkoutEngine.extendRest(it, SystemClock.elapsedRealtime()) } },
-                onShorten = { onChange { WorkoutEngine.shortenRest(it, System.currentTimeMillis(), SystemClock.elapsedRealtime()) } },
-                onRestDuration = { editRest = true }, onWeight = { weight = true })
-        }
-        val repetitions: @Composable (Modifier) -> Unit = { modifier ->
-            RepetitionControls(reps, exercise.target(step.set), last?.reps, compact, modifier,
-                onReps = { reps = it }, onManual = { manual = true })
-        }
-        val previous: @Composable () -> Unit = {
-            previousWork?.let { previousStep ->
-                val previousExercise = session.exercise(previousStep)!!
-                Surface(color = CardColor, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
-                    Row(Modifier.padding(start = 12.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Poprzednia seria · ${previousExercise.name}", color = Muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(resultText(session.results[previousStep.id], previousExercise), color = TextColor, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        IconButton({ editStep = previousStep }) { Icon(Icons.Rounded.Edit, "Popraw poprzednią serię", Modifier.size(19.dp), tint = Info) }
-                    }
-                }
-            }
-        }
-        val upcoming: @Composable (Modifier) -> Unit = { modifier ->
-            Box(modifier, contentAlignment = Alignment.CenterStart) {
-                next?.let { nextStep ->
-                    if (upcomingLinked.isNotEmpty() && (rest || nextExercise !in linked)) {
-                        SupersetRound(upcomingLinked, nextStep, session.skippedEntries, upcoming = true)
-                    } else Column(verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp)) {
-                        Text(if (nextStep.entryId == exercise.entryId) "Następna seria" else "Następne ćwiczenie", color = Muted, fontSize = 12.sp)
-                        if (!compact || landscape || rest || nextStep.entryId != exercise.entryId) {
-                            Text(nextExercise?.name.orEmpty(), style = MaterialTheme.typography.titleMedium, maxLines = 2,
-                                overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("upcoming-exercise"))
-                        }
-                        nextExercise?.let { upcomingExercise ->
-                            val setLabel = "Seria ${nextStep.set + 1} ${sideLabel(nextStep.side)}".trimEnd()
-                            val loadLabel = if (upcomingExercise.weighted) "Przygotuj ${exerciseLoadText(upcomingExercise)}" else exerciseLoadText(upcomingExercise)
-                            if (!compact) Text(setLabel, color = Accent, fontSize = 12.sp)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                if (compact) Text(setLabel, color = Accent, fontSize = 12.sp, maxLines = 1)
-                                Text(loadLabel, color = Info, fontSize = (if (compact) 14 else 16).sp, fontWeight = FontWeight.Bold,
-                                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("next-weight"))
+                if (repSet) {
+                    val left = step.seconds - elapsedSeconds
+                    val overdue = left <= 0
+                    val clock = if (overdue) "+${shortClock(-left)}" else shortClock(left)
+                    Row(Modifier.height(48.dp).testTag("countdown")
+                        .clickable(enabled = !busy && !session.waiting, onClick = pause)
+                        .semantics {
+                            contentDescription = when {
+                                session.waiting -> "Czas serii minął"
+                                session.paused -> "Wznów"
+                                else -> "Pauza"
                             }
-                            if (!differentExercise) {
-                                PreviousSeriesLine(previousNext, nextStep, Modifier.testTag("next-previous-result"))
-                            } else if (previousNext != null && (landscape || previousNext.steps.size > 3)) {
-                                TextButton(onClick = { showUpcomingHistory = true }, contentPadding = PaddingValues(0.dp)) {
-                                    Text(previousWorkoutDateText(previousNext))
-                                }
-                            } else {
-                                PreviousWorkoutSummary(previousNext, compact = compact)
-                            }
+                        }.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(when {
+                            session.paused -> Icons.Rounded.PlayArrow
+                            overdue -> Icons.Rounded.Notifications
+                            else -> Icons.Rounded.Timer
+                        }, null, Modifier.size(16.dp), tint = if (overdue) Warning else Accent)
+                        Figures(clock, Modifier.padding(start = 4.dp), 16, if (overdue) Warning else Accent, bold = true)
+                    }
+                }
+                IconButton(onHistory, Modifier.size(40.dp)) { Icon(Icons.Rounded.EditNote, "Wyniki treningu") }
+                IconButton({ finish = true }, Modifier.size(40.dp)) { Icon(Icons.Rounded.Close, "Zakończ trening", tint = Muted) }
+            }
+            if (!blueTimer) Canvas(Modifier.fillMaxWidth().height(3.dp)) {
+                val count = allWork.size.coerceAtLeast(1)
+                val width = size.width / count
+                allWork.forEachIndexed { index, work ->
+                    drawRect(when { work.id == step.id -> Muted; work.id in session.results -> Accent; else -> CardColor },
+                        topLeft = Offset(index * width, 0f), size = Size((width - minOf(1.dp.toPx(), width / 3)).coerceAtLeast(0f), size.height))
+                }
+            }
+        }
+        val timerBand: @Composable () -> Unit = {
+            Column(Modifier.fillMaxWidth().background(Info).padding(horizontal = 14.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    val duration = shortClock(step.seconds.toLong())
+                    Text(if (warmup) "ROZGRZEWKA $duration" + if (step.side != Side.BOTH) " · ${sideLabel(step.side)}" else ""
+                        else "PRZERWA $duration · " + if (session.isExerciseRest(step)) "PRZED NASTĘPNYM" else "MIĘDZY SERIAMI",
+                        Modifier.weight(1f), color = Crust, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp, maxLines = 2)
+                    IconButton({ if (warmup) warmupOptions = true else editRest = true }, Modifier.size(width = 48.dp, height = if (compact) 48.dp else 40.dp).testTag(if (warmup) "warmup-details" else "edit-rest-duration"), enabled = !busy) {
+                        Icon(Icons.Rounded.Tune, if (warmup) "Opcje rozgrzewki" else "Ustaw długość przerw", tint = Crust)
+                    }
+                }
+                Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (warmup) WorkClock(time, Modifier.weight(1f), Crust)
+                    else Figures(time, Modifier.weight(1f).testTag("countdown"), if (landscape) 32 else if (compact) 40 else 50, Crust, true)
+                    val stageTag = if (warmup) "warmup" else "rest"
+                    listOf(false, true).forEach { add ->
+                        Box(Modifier.size(48.dp).background(Crust.copy(alpha = .14f), RoundedCornerShape(12.dp))
+                            .combinedClickable(enabled = !busy && (add || (remaining ?: 0) > 0 || openUpcoming != null),
+                                onLongClickLabel = "Zmień ciężar kolejnego ćwiczenia", onLongClick = openUpcoming,
+                                onClick = {
+                                    if (add || (remaining ?: 0) > 0) onChange {
+                                        if (warmup) WorkoutEngine.adjustWarmup(it, if (add) WorkoutEngine.TIMER_STEP_SECONDS else -WorkoutEngine.TIMER_STEP_SECONDS,
+                                            System.currentTimeMillis(), SystemClock.elapsedRealtime())
+                                        else if (add) WorkoutEngine.extendRest(it, SystemClock.elapsedRealtime())
+                                        else WorkoutEngine.shortenRest(it, System.currentTimeMillis(), SystemClock.elapsedRealtime())
+                                    }
+                                }).testTag(if (add) "extend-$stageTag" else "shorten-$stageTag"), contentAlignment = Alignment.Center) {
+                            Figures((if (add) "+" else "−") + "${WorkoutEngine.TIMER_STEP_SECONDS} s", size = 14, color = Crust, bold = true)
                         }
+                    }
+                    IconButton({ if (session.awaitingStart) onChange { WorkoutEngine.startTimer(it, SystemClock.elapsedRealtime()) } else pause() },
+                        Modifier.size(48.dp).background(Crust, RoundedCornerShape(12.dp)), enabled = !busy && !session.waiting) {
+                        Icon(if (session.paused || session.awaitingStart) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
+                            if (session.awaitingStart) "Uruchom odliczanie" else if (session.paused) "Wznów" else "Pauza", tint = Info)
+                    }
+                }
+            }
+            Box(Modifier.fillMaxWidth().height(4.dp).background(Info)) {
+                Spacer(Modifier.fillMaxSize().background(Crust.copy(alpha = .18f)))
+                val elapsedFraction = 1f - ((remaining ?: 0L).toFloat() / (step.seconds * 1000L).coerceAtLeast(1)).coerceIn(0f, 1f)
+                Spacer(Modifier.fillMaxWidth(elapsedFraction).fillMaxHeight().background(Crust))
+            }
+        }
+        val preview: @Composable () -> Unit = {
+            if (nextExercise != null) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 3.dp)) {
+                    Text(nextExercise.name, Modifier.testTag("upcoming-exercise"), fontWeight = FontWeight.Bold, fontSize = 15.sp,
+                        lineHeight = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    LoadChip(nextExercise, openUpcoming)
+                    if (!landscape && previousNext != null && previousNext.steps.size <= 3)
+                        PreviousWorkoutSummary(previousNext, compact = true)
+                    else Figures(previousWorkoutDateText(previousNext), Modifier.clickable { showUpcomingHistory = true }, size = 11, color = Muted)
+                }
+            }
+        }
+        val correction: @Composable (Step, () -> Unit) -> Unit = { old, close ->
+            session.exercise(old)?.let { entry ->
+                key(old.id) {
+                    InlineResultEditor(entry, session.results[old.id], busy, onCancel = close) { n, seconds, grams ->
+                        onChange { WorkoutEngine.editResult(it, old.id, n, seconds, grams, System.currentTimeMillis()) }
+                        close()
                     }
                 }
             }
         }
-        val actions: @Composable () -> Unit = {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        val ledger: @Composable (Modifier) -> Unit = { modifier ->
+            val summaryOpen = expandedExerciseId != null
+            val contentScroll = rememberScrollState()
+            Column(if (summaryOpen) modifier.verticalScroll(contentScroll) else modifier) {
+                val done = expandedExerciseId?.let { id -> session.plan.exercises.find { it.entryId == id } }
+                    ?: previousWork?.takeIf { blueTimer }?.let(session::exercise)
+                if (done != null) {
+                    val expanded = expandedExerciseId == done.entryId
+                    val toggleLabel = if (expanded) "Zwiń serie ćwiczenia" else "Pokaż serie ćwiczenia"
+                    Row(Modifier.fillMaxWidth().height(48.dp).clickable(onClickLabel = toggleLabel) {
+                        editStep = null
+                        expandedExerciseId = if (expanded) null else done.entryId
+                    }.semantics { contentDescription = "$toggleLabel: ${done.name}" }.padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        val recorded = session.steps.lastOrNull { it.entryId == done.entryId && it.id in session.results }
+                            ?.let { session.results[it.id]?.status == ResultStatus.RECORDED } == true
+                        Icon(if (recorded) Icons.Rounded.Check else Icons.Rounded.Remove, null, Modifier.size(18.dp), tint = if (recorded) Success else Muted)
+                        Text(done.name, Modifier.weight(1f).padding(start = 6.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 13.sp)
+                        Figures(seriesSummary(session, done, completedOnly = true), Modifier.widthIn(max = 135.dp), 13, Muted)
+                        if (Progression.achieved(session, done)) Icon(Icons.Rounded.ArrowUpward,
+                            "Większy ciężar na następnym treningu", Modifier.size(18.dp), tint = Success)
+                        Icon(if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null,
+                            Modifier.size(18.dp), tint = Muted)
+                    }
+                    HorizontalDivider(color = CardColor)
+                    if (expanded) CompletedExerciseSets(session, done, correction)
+                }
+                Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = if (compact) 4.dp else 14.dp, end = 8.dp, bottom = if (compact || blueTimer) 0.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (session.plan.linkedExercises(shown).isNotEmpty()) Icon(Icons.Rounded.Link, "Seria łączona", Modifier.size(16.dp), tint = Warning)
+                    Column(Modifier.weight(1f)) {
+                        Text(shown.name, Modifier.testTag(if (blueTimer && next != null) "upcoming-exercise" else "exercise-name"), fontSize = 20.sp, lineHeight = 23.sp,
+                            fontWeight = FontWeight.Bold, maxLines = if (compact) 1 else 2, overflow = TextOverflow.Ellipsis)
+                        val scheme = exerciseSummary(shown).replace(" powt.", "")
+                        if (repSet) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Figures("Seria $time", Modifier.testTag("rep-set-time"), 14,
+                                    if (session.waiting) Warning else Accent, bold = true)
+                                Figures(" · $scheme", Modifier.weight(1f), 12, Muted)
+                            }
+                        } else {
+                            Figures("$scheme · przerwy ${shortClock(shown.restSeconds.toLong())} / ${shortClock(shown.restAfter().toLong())}",
+                                size = 12, color = Muted)
+                        }
+                    }
+                    if (shown.note.isNotBlank()) IconButton({ description = shown }, Modifier.size(40.dp)) {
+                        Icon(Icons.Outlined.Info, if (blueTimer && next != null) "Szczegóły następnego ćwiczenia" else "Szczegóły ćwiczenia", Modifier.size(20.dp), tint = Muted)
+                    }
+                }
+                if (blueTimer && next != null) Box(Modifier.padding(start = 14.dp, top = 3.dp, bottom = 4.dp)) { LoadChip(shown, openUpcoming) }
+                if (!blueTimer && exercise.mode != ExerciseMode.REPS && nextExercise != null) {
+                    if (nextExercise.entryId != exercise.entryId) preview()
+                    else Box(Modifier.padding(start = 14.dp, top = 4.dp)) { LoadChip(nextExercise, openUpcoming) }
+                }
+                SetLedger(session, focus, history, reps, blueTimer, compact, previousWork, if (summaryOpen) Modifier.fillMaxWidth() else Modifier.weight(1f),
+                    editing = editStep, editor = { old -> correction(old) { editStep = null } }) {
+                    editStep = if (editStep == it) null else it
+                }
+            }
+        }
+        val panel: @Composable (Modifier) -> Unit = { modifier ->
+            Column(modifier.background(Mantle, RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
+                .padding(start = if (compact) 8.dp else 16.dp, end = if (compact) 8.dp else 16.dp,
+                    top = if (compact) 3.dp else 14.dp, bottom = if (compact) 3.dp else if (blueTimer) 8.dp else 0.dp),
+                verticalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 8.dp)) {
+                if (!blueTimer && exercise.extraLoads != ExtraLoads()) {
+                    Figures(exercise.extraLoads.labels().joinToString(" · "), size = 13, color = Accent)
+                }
+                if (!rest && exercise.mode == ExerciseMode.REPS) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (exercise.weighted) {
+                            val grams = exercise.weightGrams ?: 0
+                            fun adjust(delta: Int) = onChange { s ->
+                                val current = s.exercise(step)?.weightGrams ?: 0
+                                WorkoutEngine.setWeight(s, exercise.entryId, (current + delta).coerceIn(0, 2000000))
+                            }
+                            JournalStepper("KG", kilograms(exercise.weightGrams).ifEmpty { "—" }, "workout-weight", Modifier.weight(1.2f),
+                                "Mniejszy ciężar", "Większy ciężar", !busy && grams > 0, !busy && grams < 2000000,
+                                { adjust(-exercise.incrementGrams) }, { adjust(exercise.incrementGrams) }, { weight = true },
+                                onUnlock = if (weightUnlocked) null else { { weightUnlocked = true } })
+                        }
+                        JournalStepper("POWT", reps.toString(), "manual-reps", Modifier.weight(1f), "Mniej powtórzeń", "Więcej powtórzeń",
+                            reps > 0, reps < 999, { reps-- }, { reps++ }, { manual = true })
+                    }
+                    RepTiles(reps, exercise.target(step.set), compact) { reps = it }
+                } else if (!blueTimer) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        if (timedWork) WorkClock(time, Modifier.weight(1f), TextColor)
+                        else Figures(time, Modifier.weight(1f).testTag("countdown"), if (compact) 38 else 50, TextColor, true)
+                        if (exercise.weighted) Box(Modifier.testTag("workout-weight").combinedClickable(
+                            onClick = { if (weightUnlocked) weight = true }, onLongClick = { weightUnlocked = true },
+                            onLongClickLabel = "Odblokuj ciężar").padding(8.dp)) {
+                            Figures(exerciseLoadText(exercise), color = if (weightUnlocked) Accent else Dim)
+                        }
+                        if (!session.awaitingStart) IconButton(pause, enabled = !busy && !session.waiting) {
+                            Icon(if (session.paused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause, if (session.paused) "Wznów" else "Pauza")
+                        }
+                    }
+                    if (session.waiting || step.side != Side.BOTH) Figures(listOfNotNull(
+                        if (session.waiting) "Czas minął" else null, if (step.side != Side.BOTH) "${sideLabel(step.side)} strona" else null
+                    ).joinToString(" · "), size = 13, color = Muted)
+                }
                 Button(onClick = {
                     if (session.awaitingStart) onChange { WorkoutEngine.startTimer(it, SystemClock.elapsedRealtime()) }
                     else onChange { WorkoutEngine.complete(it, System.currentTimeMillis(), SystemClock.elapsedRealtime(),
-                        reps = if (!rest && exercise.mode == ExerciseMode.REPS) reps else null) }
-                }, modifier = Modifier.fillMaxWidth().height(if (compact) 50.dp else 56.dp).testTag("complete-step"),
-                    enabled = !session.paused && !busy, shape = RoundedCornerShape(16.dp), contentPadding = PaddingValues(horizontal = 14.dp)) {
+                        reps = reps.takeIf { !rest && exercise.mode == ExerciseMode.REPS }) }
+                }, modifier = Modifier.fillMaxWidth().height(if (compact) 48.dp else 56.dp).testTag("complete-step"),
+                    enabled = !session.paused && !busy, shape = RoundedCornerShape(16.dp), contentPadding = PaddingValues(horizontal = 8.dp)) {
                     Text(when {
-                        session.awaitingStart -> "Start"
-                        rest -> if (session.waiting) "Zacznij ćwiczenie" else "Zakończ przerwę"
-                        exercise.mode == ExerciseMode.REPS -> "Zapisz $reps powt."
+                        session.awaitingStart -> if (warmup) "Zacznij rozgrzewkę" else "Start"
+                        warmup -> "Zakończ rozgrzewkę"
+                        rest -> if (session.waiting) "Zacznij ćwiczenie" else "Zacznij serię ${(next?.set ?: 0) + 1} teraz"
+                        exercise.mode == ExerciseMode.REPS -> "Zapisz serię ${step.set + 1} · $reps powt."
                         exercise.mode == ExerciseMode.TIME -> "Zapisz czas"
                         else -> "Wykonane"
-                    }, Modifier.weight(1f), fontSize = 16.sp, maxLines = 1)
-                    Icon(if (rest || session.awaitingStart) Icons.Rounded.PlayArrow else Icons.Rounded.Check, null)
+                    }, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Icon(if (rest || session.awaitingStart) Icons.Rounded.PlayArrow else Icons.Rounded.Check, null, Modifier.padding(start = 6.dp).size(20.dp))
                 }
-                if (!rest) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    TextButton({ onChange { WorkoutEngine.complete(it, System.currentTimeMillis(), SystemClock.elapsedRealtime(), omit = true) } },
-                        Modifier.weight(1f).height(48.dp).testTag("omit-result"), enabled = !session.paused && !busy, contentPadding = PaddingValues(4.dp)) {
-                        Text("Bez wyniku", color = Muted, fontSize = 13.sp, maxLines = 1)
-                    }
-                    key(session.id, step.id, session.stageStartedMs) {
-                        HoldToSkipButton(enabled = !busy, modifier = Modifier.weight(1.4f).height(48.dp)) {
-                            onChange { WorkoutEngine.skipExercise(it, System.currentTimeMillis(), SystemClock.elapsedRealtime()) }
-                        }
-                    }
-                }
+                if (!blueTimer) secondaryActions()
+
             }
         }
-        Column(Modifier.fillMaxSize().padding(vertical = if (landscape) 0.dp else 4.dp), verticalArrangement = Arrangement.spacedBy(if (landscape) 0.dp else gap)) {
-            Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("${session.plan.name} · $completeCount / $workCount serii", color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    LinearProgressIndicator(progress = { completeCount.toFloat() / workCount.coerceAtLeast(1) }, modifier = Modifier.fillMaxWidth().height(3.dp), trackColor = Edge)
-                }
-                IconButton({ onChange { WorkoutEngine.previousStep(it, System.currentTimeMillis(), SystemClock.elapsedRealtime()) } },
-                    enabled = !busy && WorkoutEngine.canGoBackStep(session), modifier = Modifier.size(48.dp).testTag("previous-step")) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Cofnij o jeden etap")
-                }
-                if (previousWork != null && !rest && (compact || landscape)) {
-                    IconButton({ editStep = previousWork }) { Icon(Icons.Rounded.Edit, "Popraw poprzednią serię", tint = Info) }
-                }
-                IconButton(onHistory) { Icon(Icons.Rounded.EditNote, "Wyniki treningu") }
-                IconButton({ finish = true }) { Icon(Icons.Rounded.Close, "Zakończ trening", tint = Muted) }
+        if (landscape) Row(Modifier.fillMaxSize()) {
+            Column(Modifier.weight(1f)) {
+                topBar()
+                ledger(Modifier.weight(1f))
             }
-            if (landscape) {
-                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Column(Modifier.weight(.42f), verticalArrangement = Arrangement.spacedBy(gap)) {
-                        title()
-                        timer(Modifier.weight(1f))
-                    }
-                    Column(Modifier.weight(.58f), verticalArrangement = Arrangement.spacedBy(gap)) {
-                        if (!rest && exercise.mode == ExerciseMode.REPS) repetitions(Modifier.weight(1f))
-                        else if (next != null) upcoming(Modifier.weight(1f))
-                        else Spacer(Modifier.weight(1f))
-                        // Corrections also remain accessible from the results button on short screens.
-                        if (rest) previous()
-                        actions()
-                    }
-                }
-            } else {
-                title()
-                if (!rest && exercise.mode == ExerciseMode.REPS) {
-                    timer(Modifier.height(if (compact) 64.dp else 96.dp))
-                    repetitions(Modifier.weight(1f))
-                } else {
-                    timer(Modifier.weight(1f))
-                    if (next != null) upcoming(Modifier.fillMaxWidth().padding(vertical = if (compact) 2.dp else 6.dp))
-                }
-                if (rest || !compact) previous()
-                actions()
+            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Bottom) {
+                if (blueTimer) timerBand()
+                panel(Modifier.fillMaxWidth())
             }
+        } else Column(Modifier.fillMaxSize()) {
+            if (blueTimer) timerBand()
+            topBar()
+            ledger(Modifier.weight(1f))
+            if (editStep == null || expandedExerciseId != null) panel(Modifier.fillMaxWidth())
         }
     }
-    if (editRest) WorkoutRestDialog(step.takeIf { rest }?.seconds ?: exercise.restSeconds, busy,
-        onDismiss = { editRest = false }, onSave = { seconds -> onRestDuration(seconds); editRest = false },
-        exerciseName = exercise.name, betweenExercises = session.isExerciseRest(step))
-    if (details) AlertDialog(onDismissRequest = { details = false }, title = { Text(exercise.name) }, text = {
-        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (linked.isEmpty()) {
-                Text(exerciseSummary(exercise))
-                if (exercise.note.isNotBlank()) Text(exercise.note)
-            } else linked.forEach { member ->
-                Column {
-                    Text(member.name, fontWeight = FontWeight.Bold)
-                    Text("${exerciseSummary(member)} · ${exerciseLoadText(member)}")
-                    PreviousWorkoutSummary(member, history)
-                    if (member.note.isNotBlank()) Text(member.note)
-                }
+    if (editRest) {
+        val activeAfter = session.isExerciseRest(step)
+        val owner = if (!editAfter && activeAfter) nextExercise?.let { e ->
+            session.plan.linkedExercises(e).lastOrNull { it.sets > (next?.set ?: 0) } ?: e
+        } ?: exercise else exercise
+        val seconds = if (owner.entryId == exercise.entryId && editAfter == activeAfter) step.seconds
+            else if (editAfter) owner.restAfter() else owner.restSeconds
+        WorkoutRestDialog(seconds, busy, onDismiss = { editRest = false },
+            onSave = { onRestDuration(owner.entryId, editAfter, it); editRest = false },
+            exerciseName = owner.name, betweenExercises = editAfter, onTypeChange = { editAfter = it })
+    }
+    description?.let { e ->
+        AlertDialog(onDismissRequest = { description = null }, title = { Text(e.name) },
+            text = { Text(e.note, Modifier.verticalScroll(rememberScrollState())) },
+            confirmButton = { TextButton({ description = null }) { Text("Zamknij") } })
+    }
+    if (warmupOptions) AlertDialog(onDismissRequest = { warmupOptions = false }, title = { Text("Rozgrzewka") },
+        text = { Column { if (exercise.note.isNotBlank()) Text(exercise.note)
+            if (exercise.weighted) Box(Modifier.combinedClickable(onClick = { if (weightUnlocked) weight = true },
+                onLongClick = { weightUnlocked = true }, onLongClickLabel = "Odblokuj ciężar").padding(8.dp)) {
+                Figures(exerciseLoadText(exercise), color = if (weightUnlocked) Accent else Dim)
             }
-        }
-    }, confirmButton = { TextButton({ details = false }) { Text("Zamknij") } })
+            secondaryActions()
+        } }, confirmButton = { TextButton({ warmupOptions = false }) { Text("Zamknij") } })
     if (showUpcomingHistory && nextExercise != null) AlertDialog(
         onDismissRequest = { showUpcomingHistory = false },
         title = { Text(nextExercise.name) },
         text = { PreviousWorkoutSummary(previousNext, Modifier.verticalScroll(rememberScrollState())) },
         confirmButton = { TextButton({ showUpcomingHistory = false }) { Text("Zamknij") } },
     )
+    editUpcoming?.let { targetId ->
+        val target = session.steps.drop(session.index).firstOrNull { it.id == targetId && it.entryId !in session.skippedEntries }
+        val entry = target?.let(session::exercise)
+        if (entry == null || !session.active) {
+            LaunchedEffect(targetId) { editUpcoming = null }
+        } else key(targetId) {
+            var value by rememberSaveable { mutableStateOf(kilograms(entry.weightGrams ?: 0)) }
+            val grams = parseKilograms(value)
+            AlertDialog(onDismissRequest = { editUpcoming = null }, title = { Text("Ciężar w tym treningu") }, text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(entry.name, color = Accent)
+                    LoadField("Dodatkowy ciężar", "kg", value, entry.incrementGrams) { value = it }
+                }
+            }, confirmButton = {
+                TextButton({
+                    if (grams != null) onChange { WorkoutEngine.setUpcomingWeight(it, targetId, grams) }
+                    editUpcoming = null
+                }, enabled = !busy && grams != null) { Text("Zastosuj") }
+            }, dismissButton = { TextButton({ editUpcoming = null }) { Text("Anuluj") } })
+        }
+    }
     if (manual) NumberDialog("Liczba powtórzeń", reps.toString(), "powt.", decimal = false, onDismiss = { manual = false }) { value -> value.toIntOrNull()?.takeIf { it in 0..999 }?.let { reps = it; manual = false } }
     if (weight) NumberDialog("Ciężar", kilograms(exercise.weightGrams), "kg", decimal = true, onDismiss = { weight = false }) { value -> parseKilograms(value)?.let { grams -> onChange { WorkoutEngine.setWeight(it, exercise.entryId, grams) }; weight = false } }
     if (finish) FinishWorkoutDialog(busy, onDismiss = { finish = false }, onFinish = {
         finish = false
         onChange { WorkoutEngine.finish(it, System.currentTimeMillis()) }
     })
-    editStep?.let { editing -> session.exercise(editing)?.let { e -> ResultDialog(e, session.results[editing.id], { editStep = null }) { r, s, g -> onChange { WorkoutEngine.editResult(it, editing.id, r, s, g, System.currentTimeMillis()) }; editStep = null } } }
 }
 
-@Composable private fun SupersetRound(members: List<Exercise>, step: Step, skipped: Set<String>, upcoming: Boolean) {
-    Column(Modifier.fillMaxWidth().heightIn(max = 96.dp).verticalScroll(rememberScrollState())) {
-        Text(if (upcoming) "Następna seria łączona · runda ${step.set + 1}" else "Seria łączona",
-            color = Accent, fontSize = 14.sp, lineHeight = 18.sp)
-        members.forEach { member ->
-            val selected = member.entryId == step.entryId
-            val goal = when {
-                member.entryId in skipped -> "Pominięto"
-                step.set >= member.sets -> "Serie zakończone"
-                member.mode == ExerciseMode.TIME -> "${member.seconds} s"
-                member.mode == ExerciseMode.REPS -> "${member.target(step.set)} powt."
-                else -> "Do odhaczenia"
-            }
-            val side = if (member.unilateral) " / strona" else ""
-            val load = if (member.weighted) " · ${exerciseLoadText(member)}" else ""
-            val prefix = if (!upcoming && selected) "Teraz: " else ""
-            Text("$prefix${member.name} · $goal$side$load", color = TextColor,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal, fontSize = 15.sp, lineHeight = 19.sp)
-        }
+@Composable private fun LoadChip(e: Exercise, onEdit: (() -> Unit)?) {
+    val edit = if (onEdit == null) Modifier else Modifier.clickable(role = Role.Button, onClickLabel = "Zmień ciężar", onClick = onEdit)
+    Row(Modifier.testTag("next-weight").clip(RoundedCornerShape(8.dp)).background(Warning).then(edit).padding(horizontal = 9.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        if (e.weighted) Icon(Icons.Rounded.FitnessCenter, null, Modifier.size(16.dp), tint = Crust)
+        if (onEdit != null) Icon(Icons.Rounded.Edit, "Zmień ciężar", Modifier.size(16.dp), tint = Crust)
+        Figures(if (e.weighted) "Przygotuj ${exerciseLoadText(e)}" else exerciseLoadText(e), size = 14, color = Crust, bold = true)
     }
 }
 
@@ -285,131 +433,12 @@ import kotlinx.coroutines.delay
 }
 
 @Composable private fun HoldToSkipButton(enabled: Boolean, modifier: Modifier = Modifier, onSkip: () -> Unit) {
-    val shape = ButtonDefaults.outlinedShape
+    val shape = RoundedCornerShape(12.dp)
     Surface(modifier = modifier.testTag("skip-exercise").clip(shape).combinedClickable(
         enabled = enabled, role = Role.Button, onClick = {},
         onLongClickLabel = "Pomiń ćwiczenie", onLongClick = onSkip),
-        shape = shape, color = Color.Transparent,
-        contentColor = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = .38f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = if (enabled) 1f else .12f))) {
-        Column(Modifier.padding(horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center) {
-            Text("Pomiń ćwiczenie", fontSize = 13.sp, lineHeight = 16.sp, maxLines = 1)
-            Text("Przytrzymaj", fontSize = 11.sp, lineHeight = 14.sp, maxLines = 1)
-        }
-    }
-}
-
-@Composable private fun WorkoutTimer(session: WorkoutSession, exercise: Exercise, rest: Boolean, remaining: Long?, now: Long,
-    busy: Boolean, compact: Boolean, modifier: Modifier, onPause: () -> Unit, onExtend: () -> Unit,
-    onShorten: () -> Unit, onRestDuration: () -> Unit, onWeight: () -> Unit) {
-    val countdown = rest || exercise.duration() > 0
-    val small = !rest && exercise.mode == ExerciseMode.REPS
-    val fg = if (rest) Ink else TextColor
-    val timeText = clockText(if (countdown) ((remaining ?: 0) + 999) / 1000 else session.elapsed(now) / 1000)
-    val label = when {
-        session.awaitingStart -> "Czas serii"
-        session.paused -> "Pauza"
-        session.waiting -> "Czas minął"
-        !countdown -> "Czas serii"
-        session.current?.transition == Transition.AUTO -> "Automatyczne przejście"
-        else -> "Potwierdź po czasie"
-    }
-    Surface(modifier.fillMaxWidth(), color = if (rest) Info else CardColor, shape = RoundedCornerShape(18.dp)) {
-        if (small) {
-            Row(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Column(Modifier.weight(1f)) {
-                    Text(label, color = if (session.paused) Warning else Muted, fontSize = 11.sp, lineHeight = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    TimerDigits(timeText, 28f, fg, Modifier.fillMaxWidth().height(if (compact) 34.dp else 44.dp))
-                }
-                if (exercise.weighted) WeightControl(exercise, Modifier.weight(1f), onWeight)
-                IconButton(onPause, enabled = !session.waiting && !busy, modifier = Modifier.size(48.dp)) {
-                    Icon(if (session.paused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause, if (session.paused) "Wznów" else "Pauza", tint = fg)
-                }
-            }
-        } else {
-            Column(Modifier.padding(horizontal = if (compact) 12.dp else 20.dp, vertical = if (compact) 8.dp else 20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(label, color = fg, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                TimerDigits(timeText, if (compact) 72f else 96f, fg, Modifier.weight(1f).fillMaxWidth())
-                if (!rest && exercise.weighted && !compact) WeightControl(exercise, Modifier.fillMaxWidth(), onWeight)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    if (rest) {
-                        IconButton(onPause, enabled = !session.waiting && !busy, modifier = Modifier.size(48.dp)) {
-                            Icon(if (session.paused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
-                                if (session.paused) "Wznów" else "Pauza", tint = fg)
-                        }
-                        TextButton(onShorten, enabled = !busy && (remaining ?: 0) > 0, modifier = Modifier.weight(1f).height(48.dp).testTag("shorten-rest"),
-                            contentPadding = PaddingValues(0.dp), colors = ButtonDefaults.textButtonColors(contentColor = fg)) { Text("−30 s", fontSize = 13.sp, maxLines = 1) }
-                        TextButton(onExtend, enabled = !busy, modifier = Modifier.weight(1f).height(48.dp).testTag("extend-rest"),
-                            contentPadding = PaddingValues(0.dp), colors = ButtonDefaults.textButtonColors(contentColor = fg)) { Text("+30 s", fontSize = 13.sp, maxLines = 1) }
-                        IconButton(onRestDuration, enabled = !busy, modifier = Modifier.size(48.dp).testTag("edit-rest-duration")) {
-                            Icon(Icons.Rounded.Tune, "Ustaw długość przerw", tint = fg)
-                        }
-                    } else {
-                        if (compact && exercise.weighted) WeightControl(exercise, Modifier.weight(1f), onWeight)
-                        if (!session.awaitingStart) TextButton(onPause, enabled = !session.waiting && !busy, colors = ButtonDefaults.textButtonColors(contentColor = fg)) {
-                            Icon(if (session.paused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause, null, Modifier.size(20.dp))
-                            Text(if (session.paused) "Wznów" else "Pauza", Modifier.padding(start = 6.dp), fontSize = 14.sp)
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable private fun TimerDigits(value: String, maxSize: Float, color: androidx.compose.ui.graphics.Color, modifier: Modifier) {
-    BoxWithConstraints(modifier, contentAlignment = Alignment.CenterStart) {
-        val scale = LocalDensity.current.fontScale
-        val size = minOf(maxSize, maxWidth.value / (value.length * .62f * scale), maxHeight.value / (1.2f * scale)).coerceAtLeast(1f)
-        Text(value, Modifier.testTag("countdown"), fontSize = size.sp, lineHeight = (size * 1.2f).sp,
-            maxLines = 1, fontWeight = FontWeight.Light, fontFamily = FontFamily.Monospace, color = color)
-    }
-}
-
-@Composable private fun WeightControl(exercise: Exercise, modifier: Modifier, onClick: () -> Unit) {
-    TextButton(onClick, modifier.heightIn(min = 48.dp).testTag("workout-weight"), contentPadding = PaddingValues(horizontal = 4.dp)) {
-        Column(Modifier.weight(1f)) {
-            Text("Ciężar", color = Muted, fontSize = 11.sp, lineHeight = 14.sp)
-            Text(exerciseLoadText(exercise), color = Accent, fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        Icon(Icons.Rounded.Edit, "Zmień ciężar", Modifier.size(16.dp), tint = Accent)
-    }
-}
-
-@Composable private fun RepetitionControls(reps: Int, target: Int, last: Int?, compact: Boolean, modifier: Modifier,
-    onReps: (Int) -> Unit, onManual: () -> Unit) {
-    BoxWithConstraints(modifier.fillMaxWidth()) {
-        val columns = if (maxHeight < 225.dp && maxWidth >= 280.dp) 6 else 4
-        val options = Progression.repOptions(last).chunked(columns)
-        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Cel: $target", color = TextColor, fontSize = 18.sp, lineHeight = 22.sp)
-                    Text(last?.let { "Ostatnio: $it" } ?: "Powtórzenia", color = TextColor, fontSize = 18.sp, lineHeight = 22.sp)
-                }
-                IconButton({ onReps((reps - 1).coerceAtLeast(0)) }, enabled = reps > 0) { Icon(Icons.Rounded.Remove, "Mniej powtórzeń") }
-                TextButton(onManual, Modifier.width(64.dp).testTag("manual-reps"), contentPadding = PaddingValues(0.dp)) {
-                    Text(reps.toString(), color = Accent, fontSize = (if (reps >= 100) 20 else 28).sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                    Icon(Icons.Rounded.Edit, "Wpisz powtórzenia", Modifier.padding(start = 3.dp).size(15.dp))
-                }
-                IconButton({ onReps((reps + 1).coerceAtMost(999)) }, enabled = reps < 999) { Icon(Icons.Rounded.Add, "Więcej powtórzeń") }
-            }
-            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Column(Modifier.fillMaxWidth().heightIn(max = if (compact) 158.dp else 192.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    options.forEach { row ->
-                        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            row.forEach { number ->
-                                FilledTonalButton({ onReps(number) }, Modifier.weight(1f).fillMaxHeight().testTag("reps-$number"), shape = RoundedCornerShape(12.dp),
-                                    colors = ButtonDefaults.filledTonalButtonColors(containerColor = if (reps == number) Accent else CardColor, contentColor = if (reps == number) Ink else TextColor),
-                                    contentPadding = PaddingValues(2.dp)) { Text(number.toString(), fontSize = (if (compact) 16 else 20).sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        shape = shape, color = Color.Transparent, border = BorderStroke(1.dp, CardColor)) {
+        Box(contentAlignment = Alignment.Center) { Text("Pomiń · przytrzymaj", color = Muted, fontSize = 13.sp, maxLines = 1) }
     }
 }
 
@@ -417,7 +446,7 @@ import kotlinx.coroutines.delay
     var value by rememberSaveable { mutableStateOf(initial) }
     val valid = if (decimal) parseKilograms(value) != null else value.toIntOrNull()?.let { it in 0..999 } == true
     AlertDialog(onDismissRequest = onDismiss, title = { Text(title) }, text = { OutlinedTextField(value, { value = it }, Modifier.fillMaxWidth(), suffix = { Text(unit) }, singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number), isError = !valid) },
+        textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily.Monospace), keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number), isError = !valid) },
         confirmButton = { TextButton({ onSave(value) }, enabled = valid) { Text("Zastosuj") } }, dismissButton = { TextButton(onDismiss) { Text("Anuluj") } })
 }
 
@@ -431,8 +460,18 @@ import kotlinx.coroutines.delay
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(exercise.name, style = MaterialTheme.typography.titleMedium)
             if (exercise.mode != ExerciseMode.NOTE) OutlinedTextField(amount, { amount = it }, Modifier.fillMaxWidth(), label = { Text(if (exercise.mode == ExerciseMode.TIME) "Wykonany czas (sekundy)" else "Powtórzenia") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, isError = !validAmount, supportingText = { Text("Puste pole oznacza brak wyniku.") })
-            if (exercise.weighted) OutlinedTextField(weight, { weight = it }, Modifier.fillMaxWidth(), label = { Text("Ciężar") }, suffix = { Text("kg") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, isError = grams == null)
+                textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily.Monospace), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, isError = !validAmount, supportingText = { Text("Puste pole oznacza brak wyniku.") })
+            if (exercise.weighted) OutlinedTextField(weight, { weight = it }, Modifier.fillMaxWidth(), label = { Text("Ciężar") }, suffix = { Text("kg") }, textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily.Monospace), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, isError = grams == null)
         }
     }, confirmButton = { TextButton({ onSave(if (exercise.mode == ExerciseMode.REPS) value else null, if (exercise.mode == ExerciseMode.TIME) value else null, if (exercise.weighted) grams else null) }, enabled = validAmount && (!exercise.weighted || grams != null)) { Text("Zapisz wynik") } }, dismissButton = { TextButton(onDismiss) { Text("Anuluj") } })
+}
+
+@Composable
+private fun WorkClock(time: String, modifier: Modifier, color: Color) {
+    BasicText(
+        text = time, modifier = modifier.testTag("countdown"), maxLines = 1,
+        style = TextStyle(color = color, fontSize = 36.sp,
+            fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace),
+        autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 36.sp)
+    )
 }

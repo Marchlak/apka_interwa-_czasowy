@@ -2,6 +2,15 @@ package com.example.gymtracker.ui
 
 import android.os.SystemClock
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -23,89 +32,156 @@ import com.example.gymtracker.domain.*
 
 @Composable fun HistoryScreen(history: List<WorkoutSession>, preparedWeights: Map<String, PreparedWeight>, onSession: (WorkoutSession) -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    var fullPreview by rememberSaveable(history.firstOrNull()?.id) { mutableStateOf(false) }
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        Spacer(Modifier.height(6.dp))
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         PageHeader("Historia")
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { FilterChip(tab == 0, { tab = 0 }, label = { Text("Treningi") }); FilterChip(tab == 1, { tab = 1 }, label = { Text("Progres ćwiczeń") }) }
-        if (history.isEmpty()) {
-            Panel(Modifier.fillMaxWidth()) { Icon(Icons.Rounded.BarChart, null, tint = Accent, modifier = Modifier.size(36.dp)); Text("Brak zapisanych treningów", style = MaterialTheme.typography.titleLarge) }
-        } else if (tab == 0) history.forEach { session ->
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
+            .border(1.dp, Edge, RoundedCornerShape(10.dp)).clip(RoundedCornerShape(10.dp))) {
+            listOf("Treningi", "Progres ćwiczeń").forEachIndexed { i, label ->
+                Box(Modifier.weight(1f).heightIn(min = 34.dp).background(if (tab == i) CardColor else Ink)
+                    .selectable(tab == i, role = Role.Tab) { tab = i }, contentAlignment = Alignment.Center) {
+                    Text(label, color = if (tab == i) TextColor else Muted, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                }
+            }
+        }
+        if (history.isEmpty()) Text("Brak zapisanych treningów", Modifier.padding(16.dp), color = Muted)
+        else if (tab == 0) history.forEachIndexed { index, session ->
+            val total = session.steps.count { it.kind == StepKind.WORK }
             val recorded = session.results.values.count { it.status == ResultStatus.RECORDED }
-            val missing = session.steps.count { it.kind == StepKind.WORK } - recorded
-            Panel(Modifier.fillMaxWidth().clickable { onSession(session) }) {
-                Eyebrow(dateText(session.startedAt))
-                Text(session.plan.name, style = MaterialTheme.typography.titleLarge)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("$recorded zapisanych serii", color = Accent); Icon(Icons.Rounded.ChevronRight, "Szczegóły", tint = Muted) }
-                if (missing > 0) Text("$missing bez wyniku lub pominiętych · możesz uzupełnić", color = Muted, fontSize = 12.sp)
+            val missing = total - recorded
+            HorizontalDivider(color = CardColor)
+            Row(Modifier.fillMaxWidth().background(if (index == 0) Mantle else Ink).clickable { onSession(session) }
+                .heightIn(min = if (index == 0) 44.dp else 40.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Figures(dateText(session.startedAt, "dd.MM"), Modifier.width(56.dp), 13, Muted)
+                Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
+                    Text(session.plan.name, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Figures(if (missing > 0) "$missing bez wyniku" else setCountText(total), size = 12, color = if (missing > 0) Warning else Muted)
+                }
+                if (index == 0) IconButton({ fullPreview = !fullPreview }, Modifier.size(28.dp)) {
+                    Icon(if (fullPreview) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                        if (fullPreview) "Zwiń listę ćwiczeń" else "Wszystkie ćwiczenia", Modifier.size(18.dp), tint = Muted)
+                } else Icon(Icons.Rounded.ChevronRight, "Szczegóły", Modifier.size(20.dp), tint = Muted)
+            }
+            if (index == 0) Column(Modifier.fillMaxWidth().background(Mantle).clickable { onSession(session) }.padding(horizontal = 16.dp, vertical = 6.dp)) {
+                val gains = session.plan.exercises.count { Progression.achieved(session, it) }
+                Row {
+                    Figures("$recorded/$total serii · $missing braków · ", size = 12, color = Muted)
+                    Figures("${gains}× progres", size = 12, color = Success, bold = true)
+                }
+                val preview = if (fullPreview) session.plan.exercises else session.plan.exercises.filter { !it.isWarmup && it.mode != ExerciseMode.NOTE }.take(5)
+                preview.forEach { e ->
+                    HorizontalDivider(color = CardColor)
+                    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(e.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            val suggestion = Progression.suggest(e, history, preparedWeights[e.exerciseId])
+                            Row {
+                                Figures(seriesSummary(session, e), Modifier.weight(1f, fill = false), 12, Muted)
+                                if (suggestion.increased && e.weighted) Figures(" ↑${kilograms(suggestion.weightGrams)}", size = 12, color = Success, bold = true)
+                            }
+                        }
+                        ProgressLine(remember(e, history) { trend(e, history) })
+                    }
+                }
             }
         } else {
-            val exercises = history.flatMap { it.plan.exercises }.distinctBy { it.exerciseId }.filter { it.mode != ExerciseMode.NOTE && it.name != "Rozgrzewka" }
+            val exercises = history.flatMap { it.plan.exercises }.distinctBy { it.exerciseId }.filter { it.mode != ExerciseMode.NOTE && !it.isWarmup }
             exercises.forEach { e ->
-                val sessions = history.filter { s -> s.plan.exercises.any { it.exerciseId == e.exerciseId } }
-                val values = sessions.reversed().mapNotNull { s ->
-                    val entry = s.plan.exercises.first { it.exerciseId == e.exerciseId }
-                    s.steps.filter { it.entryId == entry.entryId }.mapNotNull { s.results[it.id] }.filter { it.status == ResultStatus.RECORDED }
-                        .mapNotNull { if (e.weighted) it.weightGrams?.div(1000f) else if (e.mode == ExerciseMode.TIME) it.seconds?.toFloat() else it.reps?.toFloat() }.maxOrNull()
-                }
+                val sessions = history.filter { s -> s.plan.exercises.any { it.exerciseId == e.exerciseId && it.mode == e.mode } }
                 val suggestion = Progression.suggest(e, history, preparedWeights[e.exerciseId])
                 Panel(Modifier.fillMaxWidth().clickable { selected = if (selected == e.exerciseId) null else e.exerciseId }) {
-                    Text(e.name, style = MaterialTheme.typography.titleMedium)
-                    if (e.weighted) Text("Następny trening: ${kilograms(suggestion.weightGrams).ifEmpty { "—" }} kg", color = Accent)
-                    else if (e.mode == ExerciseMode.TIME) Text("Następny cel: ${suggestion.seconds} s", color = Accent)
-                    if (values.isNotEmpty()) ProgressLine(values)
-                    Text("${sessions.size} sesji · ${if (e.weighted) "największy zapisany ciężar (kg)" else if (e.mode == ExerciseMode.TIME) "najdłuższa seria (s)" else "najwięcej powtórzeń w serii"}", color = Muted, fontSize = 12.sp)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(e.name, fontWeight = FontWeight.Bold)
+                            if (e.weighted) Figures("Następny trening: ${kilograms(suggestion.weightGrams).ifEmpty { "—" }} kg", size = 13, color = Success)
+                            else if (e.mode == ExerciseMode.TIME) Figures("Następny cel: ${suggestion.seconds} s", size = 13, color = Success)
+                        }
+                        ProgressLine(remember(e, history) { trend(e, history) })
+                    }
                     if (selected == e.exerciseId) sessions.forEach { s ->
-                        val entry = s.plan.exercises.first { it.exerciseId == e.exerciseId }
-                        Text(dateText(s.startedAt) + "   ↗", color = Info, modifier = Modifier.clickable { onSession(s) }.padding(vertical = 4.dp))
-                        Text(s.steps.filter { it.entryId == entry.entryId && it.kind == StepKind.WORK }.joinToString("  /  ") { resultText(s.results[it.id], entry) }, color = Muted, style = MaterialTheme.typography.bodyMedium)
+                        val entry = s.plan.exercises.first { it.exerciseId == e.exerciseId && it.mode == e.mode }
+                        Figures(dateText(s.startedAt) + "  ↗", Modifier.clickable { onSession(s) }.padding(vertical = 4.dp), color = Info)
+                        Text(seriesSummary(s, entry), fontFamily = FontFamily.Monospace, color = Muted)
                     }
                 }
             }
         }
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(16.dp))
     }
 }
 
+internal fun seriesSummary(session: WorkoutSession, e: Exercise, completedOnly: Boolean = false): String {
+    val rows = session.steps.filter { it.kind == StepKind.WORK && it.entryId == e.entryId && (!completedOnly || it.id in session.results) }
+    val weights = rows.mapNotNull { session.results[it.id]?.takeIf { r -> r.status == ResultStatus.RECORDED }?.weightGrams }.distinct()
+    return rows.joinToString("·") { s ->
+        val r = session.results[s.id]
+        val side = when (s.side) { Side.LEFT -> "L"; Side.RIGHT -> "P"; Side.BOTH -> "" }
+        side + amountText(e, r) + if (e.weighted && weights.size > 1 && r?.weightGrams != null) "@${kilograms(r.weightGrams)}" else ""
+    } + if (e.weighted && weights.size == 1) " @${kilograms(weights.single())}" else ""
+}
+
+private fun trend(e: Exercise, history: List<WorkoutSession>): List<Float> = history.sortedBy { it.startedAt }.mapNotNull { s ->
+    val ids = s.plan.exercises.filter { it.exerciseId == e.exerciseId && it.mode == e.mode }.map { it.entryId }.toSet()
+    s.steps.filter { it.entryId in ids }.mapNotNull { s.results[it.id] }.filter { it.status == ResultStatus.RECORDED }
+        .mapNotNull { if (e.weighted) it.weightGrams?.div(1000f) else if (e.mode == ExerciseMode.TIME) it.seconds?.toFloat() else it.reps?.toFloat() }.maxOrNull()
+}
+
 @Composable private fun ProgressLine(values: List<Float>) {
-    Canvas(Modifier.fillMaxWidth().height(66.dp)) {
-        val low = values.minOrNull() ?: 0f
-        val range = ((values.maxOrNull() ?: 1f) - low).coerceAtLeast(1f)
-        val points = values.mapIndexed { i, v -> Offset(8.dp.toPx() + i * (size.width - 16.dp.toPx()) / (values.size - 1).coerceAtLeast(1), size.height - 8.dp.toPx() - (v - low) / range * (size.height - 16.dp.toPx())) }
-        drawLine(Edge, Offset(0f, size.height - 4.dp.toPx()), Offset(size.width, size.height - 4.dp.toPx()), 1.dp.toPx())
-        if (points.size > 1) drawPath(Path().apply { moveTo(points[0].x, points[0].y); points.drop(1).forEach { lineTo(it.x, it.y) } }, Accent, style = Stroke(2.dp.toPx()))
-        points.forEach { drawCircle(Accent, 3.dp.toPx(), it) }
+    Canvas(Modifier.size(64.dp, 26.dp)) {
+        if (values.isEmpty()) return@Canvas
+        val low = values.min()
+        val high = values.max()
+        val pad = 3.dp.toPx()
+        val points = values.mapIndexed { i, v ->
+            Offset(if (values.size == 1) size.width - pad else pad + i * (size.width - 2 * pad) / (values.size - 1),
+                if (high == low) size.height / 2 else size.height - pad - (v - low) / (high - low) * (size.height - 2 * pad))
+        }
+        points.zipWithNext().forEach { (a,b) -> drawLine(Accent, a, b, 1.5.dp.toPx()) }
+        drawCircle(Accent, 2.5.dp.toPx(), points.last())
     }
 }
 
 @Composable fun SessionDetailScreen(session: WorkoutSession, history: List<WorkoutSession>, onBack: () -> Unit, onChange: ((WorkoutSession) -> WorkoutSession) -> Unit) {
     var editing by remember { mutableStateOf<Step?>(null) }
     val recorded = session.results.values.count { it.status == ResultStatus.RECORDED }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        Spacer(Modifier.height(6.dp))
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         PageHeader(if (session.active) "Bieżące wyniki" else "Podsumowanie", session.plan.name, onBack)
-        Panel(Modifier.fillMaxWidth(), color = if (session.active) CardColor else Accent) {
-            val color = if (session.active) Accent else Ink
-            Eyebrow(dateText(session.startedAt), color)
-            Text("$recorded zapisanych serii", color = color, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-            Text(if (session.active) "Możesz poprawiać wcześniejsze serie w trakcie odpoczynku." else "Dotknij serii, aby poprawić lub uzupełnić wynik. Korekta ostatniej sesji przeliczy propozycję progresji.", color = color, style = MaterialTheme.typography.bodyMedium)
-        }
+        Text(dateText(session.startedAt, "dd.MM.yyyy · HH:mm") + " · $recorded serii", Modifier.padding(horizontal = 16.dp),
+            fontFamily = FontFamily.Monospace, fontSize = 13.sp, color = Muted)
         session.plan.exercises.forEach { e ->
             val steps = session.steps.filter { it.kind == StepKind.WORK && it.entryId == e.entryId }
-            Panel(Modifier.fillMaxWidth()) {
-                Text(e.name, style = MaterialTheme.typography.titleMedium)
+            Column(Modifier.fillMaxWidth()) {
+                Text(e.name, Modifier.fillMaxWidth().background(Mantle).padding(horizontal = 16.dp, vertical = 9.dp),
+                    fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                if (e.extraLoads != ExtraLoads()) {
+                    Figures(e.extraLoads.labels().joinToString(" · "), Modifier.padding(horizontal = 16.dp), color = Info)
+                }
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp)) {
+                    ColumnLabel("SERIA", Modifier.weight(1f))
+                    ColumnLabel("KG", Modifier.width(76.dp), TextAlign.End)
+                    ColumnLabel(when (e.mode) { ExerciseMode.TIME -> "CZAS"; ExerciseMode.REPS -> "POWT"; ExerciseMode.NOTE -> "STAN" }, Modifier.width(74.dp), TextAlign.End)
+                    Spacer(Modifier.width(34.dp))
+                }
                 steps.forEach { step ->
-                    val result = session.results[step.id]
-                    Row(Modifier.fillMaxWidth().clickable(enabled = !session.active || result != null) { editing = step }.padding(vertical = 9.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("${step.set + 1}. ${sideLabel(step.side)}", color = Muted)
-                        Text(resultText(result, e), color = when (result?.status) { ResultStatus.RECORDED -> TextColor; ResultStatus.SKIPPED -> Warning; else -> Muted }, modifier = Modifier.weight(1f).padding(horizontal = 12.dp))
-                        if (!session.active || result != null) Icon(Icons.Rounded.Edit, "Edytuj wynik", tint = Muted, modifier = Modifier.size(17.dp))
+                    val r = session.results[step.id]
+                    val editable = !session.active || r != null
+                    HorizontalDivider(color = CardColor)
+                    Row(Modifier.fillMaxWidth().clickable(enabled = editable) { editing = step }.heightIn(min = 44.dp)
+                        .padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Figures(setLabel(step), Modifier.weight(1f), color = Muted)
+                        Figures(kilograms(r?.weightGrams).ifEmpty { "—" }, Modifier.width(76.dp), align = TextAlign.End)
+                        Figures(amountText(e, r), Modifier.width(74.dp), color = if (r?.status == ResultStatus.RECORDED) TextColor else Warning, align = TextAlign.End)
+                        Box(Modifier.width(34.dp), contentAlignment = Alignment.CenterEnd) {
+                            if (editable) Icon(Icons.Rounded.Edit, "Edytuj wynik", Modifier.size(16.dp), tint = Muted)
+                        }
                     }
                 }
-                if (!session.active && Progression.achieved(session, e)) Tag("Cel osiągnięty · +${kilograms(e.incrementGrams)} kg")
+                if (!session.active && Progression.achieved(session, e)) Figures("Cel osiągnięty · +${kilograms(e.incrementGrams)} kg",
+                    Modifier.padding(horizontal = 16.dp, vertical = 6.dp), 13, Success, true)
                 if (e.mode == ExerciseMode.TIME && steps.any { session.results[it.id]?.status == ResultStatus.RECORDED }) {
                     val increased = e.entryId in session.timeIncreases
-                    OutlinedButton({ onChange { WorkoutEngine.toggleTimeIncrease(it, e.entryId) } }, modifier = Modifier.fillMaxWidth()) {
+                    TextButton({ onChange { WorkoutEngine.toggleTimeIncrease(it, e.entryId) } }, modifier = Modifier.padding(horizontal = 8.dp)) {
                         Text(if (increased) "✓ +${e.incrementSeconds} s na następny · cofnij" else "+${e.incrementSeconds} s na następny trening")
                     }
                 }
@@ -126,7 +202,7 @@ import com.example.gymtracker.domain.*
         Spacer(Modifier.height(6.dp))
         PageHeader("Ustawienia")
         Panel(Modifier.fillMaxWidth()) {
-            SettingRow("Dźwięk", "Dzwonek między seriami, przy przerwach i po odliczaniu", preferences.sound) { onChange(preferences.copy(sound = it)) }
+            SettingRow("Dźwięk", "Dzwonki między etapami i powtarzany alarm po przekroczeniu czasu serii", preferences.sound) { onChange(preferences.copy(sound = it)) }
             SettingRow("Lektor", "Polska nazwa ćwiczenia, seria i strona", preferences.voice) { onChange(preferences.copy(voice = it)) }
             if (preferences.voice) NarratorControls()
             SettingRow("Wibracja", "Dwa krótkie sygnały między etapami", preferences.vibration) { onChange(preferences.copy(vibration = it)) }

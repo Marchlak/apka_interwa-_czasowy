@@ -1,0 +1,1100 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>INTERWAŁ — kierunki UI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Barlow:wght@400;500;600;700&family=Roboto+Mono:wght@400;500;700&family=Roboto:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--page:#0c0c12;--ptx:#e4e6f0;--psub:#9ea3ba;--pline:#262735;--pac:#cba6f7}
+html,body{background:var(--page);color:var(--ptx);font-family:Roboto,system-ui,sans-serif}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:inherit}
+.ic{width:24px;height:24px;display:inline-block;flex:none}
+.ic svg{width:100%;height:100%;display:block}
+
+/* ---------- strona ---------- */
+.page{max-width:1640px;margin:0 auto;padding:28px 24px 64px}
+.phead{display:flex;gap:24px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+.phead h1{font-size:26px;font-weight:700;letter-spacing:-.3px}
+.phead p{color:var(--psub);font-size:14px;line-height:21px;margin-top:6px;max-width:760px}
+.ref{display:flex;gap:12px;align-items:center;color:var(--psub);font-size:12px;line-height:17px}
+.ref img{width:72px;border-radius:10px;border:1px solid var(--pline)}
+.ctl{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;margin:22px 0 26px}
+.seg[hidden]{display:none}
+.seg{display:inline-flex;background:#17171f;border:1px solid var(--pline);border-radius:12px;padding:3px}
+.seg button{padding:8px 14px;border-radius:9px;font-size:14px;font-weight:500;color:var(--psub)}
+.seg button.on{background:var(--pac);color:#11111b}
+.hint{color:var(--psub);font-size:12px}
+.stage{display:flex;gap:32px;justify-content:center;flex-wrap:nowrap;transform-origin:top center}
+.pw{display:flex;flex-direction:column;gap:12px;align-items:center}
+.pw[hidden]{display:none}
+.cap{font-size:13px;color:var(--psub);height:18px}
+.cap b{color:var(--ptx);font-weight:600}
+body.m-variant .cap .cv{display:none}
+body.m-screen .cap .cs{display:none}
+.notes{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:30px}
+.notes[hidden]{display:none}
+.notes div{background:#15151d;border:1px solid var(--pline);border-radius:14px;padding:14px 16px}
+.notes h3{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--psub);margin-bottom:8px}
+.notes li{font-size:14px;line-height:20px;margin-left:16px;margin-bottom:4px}
+.notes .lead{font-size:15px;line-height:22px}
+@media (max-width:900px){.notes{grid-template-columns:1fr 1fr}}
+
+/* ---------- telefon ---------- */
+.phone{width:360px;height:800px;border-radius:36px;overflow:hidden;position:relative;box-shadow:0 0 0 7px #000,0 0 0 8px #34343f,0 28px 60px rgba(0,0,0,.55)}
+.scr{position:absolute;inset:0;display:flex;flex-direction:column;overflow:hidden}
+.sb{height:30px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 22px 0 26px;font-size:13px;font-weight:500;font-family:Roboto,sans-serif;text-transform:none;letter-spacing:0}
+.gest{height:22px;flex:none;display:flex;align-items:center;justify-content:center;margin-top:auto}
+.gest::after{content:"";width:108px;height:4px;border-radius:2px;background:currentColor;opacity:.5}
+.grow{flex:1;min-height:0}
+.row{display:flex;align-items:center}
+.tn{font-variant-numeric:tabular-nums}
+.hold{position:relative;overflow:hidden}
+.hold::before{content:"";position:absolute;inset:0;width:0;background:currentColor;opacity:.2;transition:width .2s}
+.hold:active::before{width:100%;transition:width 1.2s linear}
+
+/* =====================================================================
+   A — TABLICA WYNIKÓW (Mocha)
+   ===================================================================== */
+.vA{--bg:#11111B;--z1:#1E1E2E;--z2:#181825;--z3:#313244;--tx:#CDD6F4;--sub:#A6ADC8;--ac:#CBA6F7;--ok:#A6E3A1;--rest:#89B4FA;--pe:#FAB387;background:var(--bg);color:var(--tx)}
+.vA .top{height:52px;display:flex;align-items:center;padding:0 6px;flex:none}
+.vA .ib{width:44px;height:44px;border-radius:22px;display:grid;place-items:center;color:var(--sub)}
+.vA .top .t{flex:1;text-align:center;font-size:13px;color:var(--sub);font-weight:500;letter-spacing:.06em}
+.vA .segs{display:flex;gap:2px;padding:0 16px;height:4px;flex:none}
+.vA .segs span{flex:1;background:var(--z3);border-radius:1px}
+.vA .segs span.d{background:var(--ac)}
+.vA .segs span.c{background:var(--tx)}
+.vA .lbl{font-size:11px;letter-spacing:.14em;font-weight:700;color:var(--sub)}
+.vA .pill{font-size:12px;font-weight:700;letter-spacing:.08em;color:var(--ac);background:rgba(203,166,247,.14);padding:6px 10px;border-radius:8px}
+.vA .pill.r{color:var(--rest);background:rgba(137,180,250,.14)}
+.vA .ahead{padding:16px 20px 14px;flex:none}
+.vA .ahead .row{justify-content:space-between}
+.vA .clock{display:flex;gap:6px;align-items:center;color:var(--sub);font-size:16px;font-weight:500}
+.vA .clock .ic{width:18px;height:18px}
+.vA h1{font-size:26px;line-height:30px;font-weight:700;margin-top:12px;letter-spacing:-.3px}
+.vA .aw{display:flex;align-items:center;gap:14px;width:100%;background:var(--z1);padding:12px 20px;flex:none}
+.vA .aw .v{font-size:44px;line-height:48px;font-weight:700;letter-spacing:-1px}
+.vA .aw .u{font-size:18px;color:var(--sub);font-weight:500;margin-left:4px;letter-spacing:0}
+.vA .aw .ic{color:var(--sub)}
+.vA .up{color:var(--ok);background:rgba(166,227,161,.12);font-size:13px;font-weight:700;padding:6px 9px;border-radius:8px;display:flex;align-items:center;gap:3px;margin-left:auto}
+.vA .up .ic{width:15px;height:15px;color:var(--ok)}
+.vA .areps{display:flex;flex-direction:column;justify-content:center;padding:10px 20px;gap:12px}
+.vA .lrow{justify-content:space-between;font-size:14px;color:var(--sub)}
+.vA .lrow b{color:var(--tx);font-weight:600}
+.vA .big{justify-content:space-between}
+.vA .rb{width:76px;height:76px;border-radius:24px;background:var(--z1);display:grid;place-items:center;color:var(--tx);font-size:20px;font-weight:600}
+.vA .rb .ic{width:32px;height:32px}
+.vA .num{font-size:128px;line-height:124px;font-weight:700;color:var(--ac);letter-spacing:-5px;font-variant-numeric:tabular-nums}
+.vA .chips{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.vA .chips button{text-align:center;height:50px;border-radius:14px;background:var(--z2);font-size:19px;font-weight:600;color:var(--sub)}
+.vA .chips button.on{background:var(--ac);color:var(--bg)}
+.vA .act{padding:6px 16px 0;display:flex;flex-direction:column;gap:6px;flex:none}
+.vA .pri{height:66px;border-radius:20px;background:var(--ac);color:var(--bg);font-size:19px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:10px;width:100%}
+.vA .sec{gap:8px}
+.vA .tb{flex:1;height:48px;color:var(--sub);font-size:14px;font-weight:500;text-align:center}
+.vA .hold{flex:1.3;height:48px;border-radius:16px;border:1px solid var(--z3);color:var(--sub);font-size:14px;font-weight:500;text-align:center;line-height:16px}
+.vA .hold small{display:block;font-size:11px;opacity:.85}
+/* A — przerwa */
+.vA .arest{display:flex;flex-direction:column;justify-content:center;padding:0 20px;gap:16px}
+.vA .tm{font-size:136px;line-height:130px;font-weight:600;letter-spacing:-6px;color:var(--rest);text-align:center;font-variant-numeric:tabular-nums}
+.vA .tm small{display:block;font-size:15px;line-height:20px;letter-spacing:0;color:var(--sub);font-weight:500}
+.vA .bar{height:6px;border-radius:3px;background:var(--z3);overflow:hidden}
+.vA .bar span{display:block;height:100%;background:var(--rest);width:0}
+.vA .ctl3{justify-content:space-between}
+.vA .ctl3 .rb{width:96px}
+.vA .ctl3 .rb.p{background:var(--rest);color:var(--bg)}
+.vA .anext{background:var(--z1);padding:16px 20px;flex:none}
+.vA .anext .nm{font-size:21px;line-height:26px;font-weight:700;margin-top:6px}
+.vA .prep{display:flex;align-items:center;gap:10px;font-size:18px;color:var(--sub);margin-top:10px}
+.vA .prep b{font-size:30px;line-height:34px;color:var(--pe);font-weight:700}
+.vA .prep .ic{color:var(--pe)}
+.vA .last{font-size:14px;color:var(--sub);margin-top:6px}
+.vA .aprev{display:flex;align-items:center;gap:10px;padding:14px 20px;font-size:14px;color:var(--sub);flex:none;width:100%}
+.vA .aprev b{color:var(--tx);font-weight:600}
+.vA .aprev .ic{width:20px;height:20px}
+.vA .aprev .ic:first-child{color:var(--ok)}
+.vA .aprev span{flex:1}
+/* A — plany */
+.vA .ahdr{justify-content:space-between;padding:14px 20px 6px}
+.vA .brand{display:flex;gap:8px;align-items:center;font-size:14px;font-weight:900;letter-spacing:.24em;color:var(--tx)}
+.vA .brand .ic{color:var(--ac);width:22px;height:22px}
+.vA .date{font-size:13px;color:var(--sub)}
+.vA .hero{background:var(--z1);padding:18px 20px 20px;margin-top:10px}
+.vA .hero .pn{font-size:60px;line-height:62px;font-weight:900;letter-spacing:-2px;margin-top:4px}
+.vA .hero .meta{font-size:15px;color:var(--sub);margin:4px 0 18px}
+.vA .week{display:grid;grid-template-columns:repeat(7,1fr);padding:16px 20px 14px;text-align:center;font-size:12px;color:var(--sub);gap:6px}
+.vA .week i{display:block;height:6px;border-radius:3px;margin-top:6px;background:var(--z3)}
+.vA .week .pl i{background:transparent;box-shadow:inset 0 0 0 1.5px var(--sub)}
+.vA .week .run i{height:2px;margin-top:8px;margin-bottom:2px;background:var(--sub)}
+.vA .week .td{color:var(--tx);font-weight:700}
+.vA .week .td i{background:var(--ac)}
+.vA .plist{border-top:1px solid var(--z1)}
+.vA .pr{display:flex;align-items:center;gap:16px;padding:14px 20px;border-bottom:1px solid var(--z1);width:100%}
+.vA .pr .n{font-size:26px;font-weight:300;color:var(--sub);width:34px;font-variant-numeric:tabular-nums}
+.vA .pr .nm{font-size:18px;font-weight:700}
+.vA .pr .s{font-size:13px;color:var(--sub);margin-top:2px}
+.vA .pr .ic{color:var(--sub);margin-left:auto}
+.vA .sect{display:flex;justify-content:space-between;align-items:center;padding:6px 20px 8px}
+.vA .sect b{font-size:18px}
+.vA .sect button{color:var(--ac);font-weight:600;font-size:15px;display:flex;gap:4px;align-items:center}
+.vA .sect .ic{width:20px;height:20px}
+.vA .nav{display:flex;background:var(--z2);height:76px;flex:none;padding-top:10px}
+.vA .nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:var(--sub);font-weight:500}
+.vA .nav button span.ip{width:60px;height:32px;border-radius:16px;display:grid;place-items:center}
+.vA .nav button.on{color:var(--ac)}
+.vA .nav button.on span.ip{background:rgba(203,166,247,.16)}
+/* A — podsumowanie */
+.vA .sumh{padding:6px 20px 12px}
+.vA .sumh .big{font-size:40px;line-height:44px;font-weight:900;letter-spacing:-1.2px}
+.vA .sumh .s{font-size:14px;color:var(--sub);margin-top:4px}
+.vA .stats{display:grid;grid-template-columns:repeat(3,1fr);padding:4px 20px 14px}
+.vA .stats div{padding-left:12px;border-left:1px solid var(--z3)}
+.vA .stats div:first-child{padding-left:0;border-left:0}
+.vA .stats b{display:block;font-size:40px;line-height:44px;font-weight:700;letter-spacing:-1px}
+.vA .stats b.g{color:var(--ok)}
+.vA .stats span{font-size:12px;color:var(--sub)}
+.vA .chart{background:var(--z1);padding:14px 20px 10px;flex:none}
+.vA .chart .row{justify-content:space-between;align-items:flex-end}
+.vA .chart .v{font-size:30px;font-weight:700;letter-spacing:-.6px}
+.vA .chart .d{font-size:13px;color:var(--ok);font-weight:600}
+.vA .chart svg{display:block;margin-top:6px}
+.vA .xl{display:flex;justify-content:space-between;font-size:11px;color:var(--sub);margin-top:2px}
+.vA .er{display:flex;align-items:center;gap:10px;padding:11px 20px;border-bottom:1px solid var(--z1);font-size:15px}
+.vA .er .nm{flex:1;min-width:0}
+.vA .er .nm div{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vA .er .nm span{font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums}
+.vA .er .bd{font-size:13px;font-weight:700;color:var(--ok);background:rgba(166,227,161,.12);border-radius:8px;padding:5px 8px;white-space:nowrap}
+.vA .er .ic{width:18px;height:18px;color:var(--sub)}
+
+/* =====================================================================
+   B — DZIENNIK SERII (Mocha)
+   ===================================================================== */
+.vB{--bg:#1E1E2E;--hd:#181825;--ln:#313244;--ln2:#45475A;--tx:#CDD6F4;--sub:#A6ADC8;--dim:#9399B2;--ac:#CBA6F7;--ok:#A6E3A1;--rest:#89B4FA;--pe:#FAB387;--cr:#11111B;background:var(--bg);color:var(--tx)}
+.vB .mono{font-family:'Roboto Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.vB .top{background:var(--hd);height:52px;display:flex;align-items:center;padding:0 4px 0 6px;gap:2px;flex:none}
+.vB .ib{width:40px;height:40px;display:grid;place-items:center;color:var(--sub);border-radius:20px}
+.vB .ib .ic{width:22px;height:22px}
+.vB .top .t{flex:1;display:flex;gap:8px;align-items:baseline;font-size:15px;font-weight:700;padding-left:4px}
+.vB .top .t .mono{font-size:13px;color:var(--sub);font-weight:500}
+.vB .clock{font-size:15px;display:flex;gap:4px;align-items:center;margin-right:2px;color:var(--tx)}
+.vB .clock .ic{width:16px;height:16px;color:var(--sub)}
+.vB .segs{display:flex;gap:1px;height:3px;flex:none}
+.vB .segs span{flex:1;background:var(--ln)}
+.vB .segs span.d{background:var(--ac)}
+.vB .segs span.c{background:var(--sub)}
+.vB .ex{padding:14px 16px 10px;display:flex;gap:8px;align-items:flex-start;flex:none}
+.vB .ex .grow{min-width:0}
+.vB .ex h2{font-size:20px;line-height:24px;font-weight:700}
+.vB .ex .s{font-size:12.5px;color:var(--sub);margin-top:4px}
+.vB .ex .ib{margin:-8px -8px 0 0}
+.vB .prepc{display:inline-flex;align-items:center;gap:6px;background:var(--pe);color:var(--cr);font-weight:700;font-size:14px;border-radius:8px;padding:5px 9px;margin-top:8px}
+.vB .prepc .ic{width:16px;height:16px}
+.vB .tb{display:grid;grid-template-columns:44px 1fr 74px 60px 34px;align-items:center;padding:0 16px;flex:none}
+.vB .tb>*:nth-child(3),.vB .tb>*:nth-child(4){text-align:right}
+.vB .tb>*:nth-child(5){justify-self:end}
+.vB .th{font-size:10.5px;font-weight:700;letter-spacing:.1em;color:var(--dim);height:28px;border-bottom:1px solid var(--ln)}
+.vB .tr{height:44px;border-bottom:1px solid var(--ln);font-size:15px}
+.vB .tr.done{color:var(--sub)}
+.vB .tr .p{color:var(--dim);font-size:13px}
+.vB .tr.act{background:rgba(203,166,247,.09);box-shadow:inset 3px 0 var(--ac);height:52px;color:var(--tx);font-weight:600}
+.vB .tr.nx{box-shadow:inset 3px 0 var(--pe);background:rgba(250,179,135,.07)}
+.vB .box{border:1.5px solid var(--ac);border-radius:8px;padding:3px 6px;display:inline-block;min-width:34px;text-align:center}
+.vB .ok{color:var(--ok)}
+.vB .ok .ic{width:20px;height:20px}
+.vB .cir{width:20px;height:20px;border-radius:10px;border:2px solid var(--ln2)}
+.vB .dl{padding:12px 16px 0;overflow:hidden}
+.vB .dl .h{font-size:10.5px;font-weight:700;letter-spacing:.1em;color:var(--dim);margin-bottom:4px}
+.vB .dl .r{display:flex;justify-content:space-between;gap:10px;font-size:14px;color:var(--sub);padding:9px 0;border-bottom:1px solid var(--ln)}
+.vB .dl .r span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vB .dl .r .mono{font-size:12.5px;white-space:nowrap}
+.vB .pad{background:var(--hd);border-radius:22px 22px 0 0;padding:14px 16px 0;display:flex;flex-direction:column;gap:10px;flex:none}
+.vB .stp{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.vB .stp>div{background:var(--bg);border-radius:14px;padding:6px 6px 6px 10px}
+.vB .stp .l{font-size:10.5px;font-weight:700;letter-spacing:.1em;color:var(--dim)}
+.vB .stp .row{justify-content:space-between}
+.vB .stp .v{font-size:24px;font-weight:700}
+.vB .sb2{width:40px;height:40px;border-radius:12px;background:var(--ln);display:grid;place-items:center}
+.vB .sb2 .ic{width:20px;height:20px}
+.vB .stp .row{gap:4px}
+.vB .chips{display:grid;grid-template-columns:repeat(8,1fr);gap:5px}
+.vB .chips button{height:40px;border-radius:10px;background:var(--bg);font-family:'Roboto Mono',monospace;font-size:15px;font-weight:500;color:var(--sub);text-align:center}
+.vB .chips button.on{background:var(--ac);color:var(--cr);font-weight:700}
+.vB .pri{height:56px;border-radius:16px;background:var(--ac);color:var(--cr);font-size:17px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:10px;width:100%}
+.vB .sec{gap:8px}
+.vB .tb2{flex:1;height:40px;color:var(--sub);font-size:13.5px;text-align:center}
+.vB .hold{flex:1.3;height:40px;border-radius:12px;color:var(--sub);font-size:13.5px;text-align:center;border:1px solid var(--ln)}
+/* B — przerwa jako pasek */
+.vB .rest{background:var(--rest);color:var(--cr);padding:8px 12px 0 16px;flex:none}
+.vB .rest .l{display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:700;letter-spacing:.1em}
+.vB .rest .l .ib{color:var(--cr);width:32px;height:32px}
+.vB .rest .m{display:flex;align-items:center;gap:6px;margin-top:-2px}
+.vB .rest .tm{font-family:'Roboto Mono',monospace;font-size:50px;line-height:56px;font-weight:700;letter-spacing:-2px;flex:1}
+.vB .rest .tm small{font-size:14px;letter-spacing:0;font-weight:500;opacity:.75}
+.vB .rest .m button{height:44px;min-width:52px;border-radius:12px;background:rgba(17,17,27,.14);font-weight:700;font-size:15px;display:grid;place-items:center;padding:0 8px}
+.vB .rest .m button.p{background:var(--cr);color:var(--rest)}
+.vB .rest .br{height:4px;background:rgba(17,17,27,.18);margin:10px -12px 0 -16px}
+.vB .rest .br span{display:block;height:100%;background:var(--cr);width:0}
+.vB .doneEx{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--ln);font-size:14px;color:var(--sub);flex:none}
+.vB .doneEx .ic{width:20px;height:20px}
+.vB .doneEx .ok .ic{color:var(--ok)}
+.vB .doneEx span.grow{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--tx)}
+/* B — plany */
+.vB .phd{display:flex;justify-content:space-between;align-items:center;padding:14px 16px 4px}
+.vB .phd h2{font-size:24px;font-weight:700}
+.vB .phd button{color:var(--ac);font-weight:600;font-size:15px;display:flex;align-items:center;gap:4px}
+.vB .phd .ic{width:20px;height:20px}
+.vB .nxt{display:flex;justify-content:space-between;align-items:center;padding:10px 16px 12px}
+.vB .nxt .k{font-size:11px;font-weight:700;letter-spacing:.1em;color:var(--dim)}
+.vB .nxt .n{font-size:22px;font-weight:800;margin-top:2px}
+.vB .nxt .s{font-size:12.5px;color:var(--sub)}
+.vB .go{height:48px;padding:0 18px 0 16px;border-radius:14px;background:var(--ac);color:var(--cr);font-weight:700;font-size:16px;display:flex;align-items:center;gap:6px}
+.vB .go .ic{width:20px;height:20px}
+.vB .pt{display:grid;grid-template-columns:1fr 50px 66px;padding:0 16px;align-items:center}
+.vB .pt>*:nth-child(n+2){text-align:right}
+.vB .pt.h{font-size:10.5px;font-weight:700;letter-spacing:.1em;color:var(--dim);height:26px;border-bottom:1px solid var(--ln);border-top:1px solid var(--ln)}
+.vB .pt.r{height:36px;border-bottom:1px solid var(--ln);font-size:14px}
+.vB .pt.r > span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:6px}
+.vB .pt.r .mono{font-size:13px;color:var(--sub)}
+.vB .pt.r .up{color:var(--ok)}
+.vB .pt.r .lk{color:var(--pe);width:14px;height:14px}
+.vB .pt.f{height:34px;font-size:12.5px;color:var(--sub)}
+.vB .op{display:flex;align-items:center;gap:12px;padding:0 16px;height:52px;border-top:1px solid var(--ln);width:100%}
+.vB .op b{font-size:16px;width:74px}
+.vB .op span{flex:1;font-size:13px;color:var(--sub)}
+.vB .op .ic{color:var(--dim);width:20px;height:20px}
+.vB .nav{display:flex;background:var(--hd);height:64px;flex:none;border-top:1px solid var(--ln)}
+.vB .nav button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11.5px;color:var(--dim);position:relative}
+.vB .nav button .ic{width:22px;height:22px}
+.vB .nav button.on{color:var(--ac)}
+.vB .nav button.on::before{content:"";position:absolute;top:-1px;left:22%;right:22%;height:2px;background:var(--ac)}
+/* B — historia */
+.vB .sgc{display:flex;margin:6px 16px 10px;border:1px solid var(--ln2);border-radius:10px;overflow:hidden}
+.vB .sgc button{flex:1;height:34px;font-size:13.5px;font-weight:600;color:var(--sub);text-align:center}
+.vB .sgc button.on{background:var(--ln);color:var(--tx)}
+.vB .ss{padding:10px 16px;border-top:1px solid var(--ln);display:flex;align-items:center;gap:10px}
+.vB .ss .d{font-family:'Roboto Mono',monospace;font-size:12.5px;color:var(--sub);width:46px}
+.vB .ss b{font-size:16px}
+.vB .ss .x{margin-left:auto;font-size:12.5px;color:var(--sub)}
+.vB .ss .x.w{color:var(--pe)}
+.vB .ss .ic{width:18px;height:18px;color:var(--dim)}
+.vB .ss.open{background:var(--hd)}
+.vB .hx{background:var(--hd);padding:0 16px 8px}
+.vB .hx .r{display:grid;grid-template-columns:1fr 64px;gap:2px 10px;padding:8px 0;border-top:1px solid var(--ln);align-items:center}
+.vB .hx .r .n{font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vB .hx .r .m{font-family:'Roboto Mono',monospace;font-size:12.5px;color:var(--sub)}
+.vB .hx .r .m .up{color:var(--ok);font-weight:700}
+.vB .hx .r svg{grid-row:span 2;justify-self:end}
+.vB .hx .tot{font-family:'Roboto Mono',monospace;font-size:12.5px;color:var(--sub);padding:8px 0 4px}
+.vB .hx .tot b{color:var(--ok)}
+
+/* =====================================================================
+   C — FAZY W KOLORZE (Mocha)
+   ===================================================================== */
+.vC{--bg:#1E1E2E;--cr:#11111B;--s0:#313244;--s1:#45475A;--tx:#CDD6F4;--sub:#A6ADC8;--ac:#CBA6F7;--rest:#94E2D5;--ok:#A6E3A1;--pe:#FAB387;--bl:#89B4FA;--pk:#F5C2E7;background:var(--bg);color:var(--tx)}
+.vC .scr{background:var(--bg)}
+.vC.ph-set .scr{background:linear-gradient(180deg,#3e305c 0%,#2a2340 34%,#1E1E2E 70%)}
+.vC.ph-rest .scr{background:linear-gradient(180deg,#1f4f4c 0%,#1d3a3c 36%,#1E1E2E 74%)}
+.vC.ph-done .scr{background:linear-gradient(180deg,#2c4a30 0%,#25352a 30%,#1E1E2E 62%)}
+.vC .top{height:52px;display:flex;align-items:center;padding:0 6px;flex:none}
+.vC .ib{width:44px;height:44px;border-radius:22px;display:grid;place-items:center;color:var(--tx)}
+.vC .top .t{flex:1;text-align:center;font-size:14px;font-weight:700;letter-spacing:.04em}
+.vC .eprog{display:flex;gap:4px;padding:0 18px;flex:none}
+.vC .eprog span{height:6px;border-radius:3px;background:rgba(205,214,244,.14);position:relative;overflow:hidden}
+.vC .eprog span i{position:absolute;inset:0 auto 0 0;background:var(--ok);border-radius:3px}
+.vC .eprog span.c i{background:var(--ac)}
+.vC .ph{display:flex;justify-content:center;gap:8px;margin-top:18px;flex:none}
+.vC .chip{font-size:12.5px;font-weight:800;letter-spacing:.1em;padding:7px 12px;border-radius:20px;background:var(--ac);color:var(--cr)}
+.vC .chip.r{background:var(--rest)}
+.vC .chip.g{background:rgba(205,214,244,.12);color:var(--tx);display:flex;gap:5px;align-items:center;letter-spacing:.02em;font-weight:600}
+.vC .chip.g .ic{width:15px;height:15px}
+.vC h1{font-size:25px;line-height:30px;font-weight:800;text-align:center;padding:10px 24px 0;letter-spacing:-.3px}
+.vC .ring{position:relative;display:grid;place-items:center;margin:0 auto}
+.vC .ring > svg{position:absolute;inset:0;transform:rotate(-90deg)}
+.vC .ring .in{text-align:center;position:relative}
+.vC .ring .n{font-size:96px;line-height:96px;font-weight:900;letter-spacing:-4px;font-variant-numeric:tabular-nums}
+.vC .ring .o{font-size:16px;color:var(--sub);font-weight:500}
+.vC .rr{display:flex;align-items:center;justify-content:center;gap:14px;flex:none}
+.vC .cb{width:64px;height:64px;border-radius:32px;background:rgba(205,214,244,.10);display:grid;place-items:center;font-weight:700;font-size:16px}
+.vC .cb .ic{width:30px;height:30px}
+.vC .cb.big{width:80px;height:80px;border-radius:40px;background:var(--rest);color:var(--cr)}
+.vC .wt{display:flex;flex-direction:column;align-items:center;gap:6px;flex:none}
+.vC .wt button{display:flex;align-items:center;gap:8px;padding:10px 16px;border-radius:24px;background:rgba(205,214,244,.08);font-size:22px;font-weight:800}
+.vC .wt button .ic{color:var(--ac)}
+.vC .wt button .u{color:var(--ok);font-size:14px;font-weight:700}
+.vC .wt .l{font-size:14px;color:var(--sub)}
+.vC .act{padding:0 18px;display:flex;flex-direction:column;gap:2px;flex:none}
+.vC .pri{height:64px;border-radius:32px;background:var(--ac);color:var(--cr);font-size:19px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:10px;width:100%}
+.vC .pri.r{background:transparent;border:2px solid var(--rest);color:var(--rest);height:56px}
+.vC .sec{display:flex;justify-content:center;gap:4px}
+.vC .sec button{height:44px;padding:0 14px;border-radius:22px;font-size:14px;color:var(--sub)}
+.vC .card{margin:0 18px;border-radius:24px;background:rgba(205,214,244,.07);padding:16px 18px;flex:none}
+.vC .card .k{font-size:11px;font-weight:800;letter-spacing:.14em;color:var(--sub);display:flex;justify-content:space-between}
+.vC .card .nm{font-size:20px;line-height:24px;font-weight:800;margin-top:6px}
+.vC .pc{display:inline-flex;align-items:center;gap:8px;background:var(--pe);color:var(--cr);border-radius:14px;padding:8px 12px;font-size:20px;font-weight:900;margin-top:10px}
+.vC .pc .ic{width:22px;height:22px}
+.vC .card .l{font-size:13.5px;color:var(--sub);margin-top:8px}
+.vC .prev{display:flex;align-items:center;gap:10px;padding:10px 24px;font-size:14px;color:var(--sub);flex:none}
+.vC .prev .ic{width:20px;height:20px}
+.vC .prev .ic:first-child{color:var(--ok)}
+.vC .prev span{flex:1}
+.vC .prev b{color:var(--tx)}
+/* C — plany */
+.vC .hd{padding:14px 20px 0}
+.vC .hd .s{font-size:14px;color:var(--sub)}
+.vC .hd h2{font-size:28px;font-weight:900;letter-spacing:-.6px;margin-top:2px}
+.vC .wk{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;padding:14px 16px 16px;text-align:center}
+.vC .wk .d{font-size:11.5px;color:var(--sub);font-weight:600}
+.vC .wk .c{width:38px;height:38px;border-radius:19px;margin:6px auto 0;display:grid;place-items:center;font-size:14px;font-weight:700;border:2px solid transparent}
+.vC .wk .c.a{border-color:var(--ac);color:var(--ac)}
+.vC .wk .c.p{border-color:var(--pe);color:var(--pe)}
+.vC .wk .c.b{border-color:var(--bl);color:var(--bl)}
+.vC .wk .c.g{border-color:var(--ok);color:var(--ok)}
+.vC .wk .c.run{border:2px dashed var(--s1);color:var(--sub)}
+.vC .wk .c.off{color:var(--sub)}
+.vC .wk .c.t{background:var(--ac);color:var(--cr)}
+.vC .hero{margin:0 16px;border-radius:28px;padding:18px 20px 20px;background:linear-gradient(135deg,#CBA6F7 0%,#F5C2E7 100%);color:var(--cr);flex:none}
+.vC .hero .k{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:800;letter-spacing:.12em}
+.vC .hero .k span:last-child{letter-spacing:0;font-weight:700;font-size:14px}
+.vC .hero .pn{font-size:50px;line-height:52px;font-weight:900;letter-spacing:-2px;margin-top:8px}
+.vC .hero .m{font-size:15px;font-weight:500;margin:2px 0 16px;opacity:.85}
+.vC .hero button{height:56px;border-radius:28px;background:var(--cr);color:var(--ac);font-size:18px;font-weight:800;width:100%;display:flex;align-items:center;justify-content:center;gap:8px}
+.vC .tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px 16px 0}
+.vC .tile{border-radius:22px;background:var(--s0);padding:14px 14px 12px;display:flex;flex-direction:column;gap:2px}
+.vC .tile .dt{width:34px;height:34px;border-radius:12px;display:grid;place-items:center;font-size:12px;font-weight:800;color:var(--cr);margin-bottom:8px}
+.vC .tile .nm{font-size:19px;font-weight:900;letter-spacing:-.3px}
+.vC .tile .s{font-size:12.5px;color:var(--sub)}
+.vC .tile.new{background:transparent;border:2px dashed var(--s1);align-items:center;justify-content:center;color:var(--sub);font-weight:700;font-size:15px;gap:6px;flex-direction:row}
+.vC .navf{margin:auto 16px 4px;height:64px;border-radius:32px;background:#181825;display:flex;align-items:center;padding:0 8px;flex:none;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.vC .navf button{flex:1;height:48px;border-radius:24px;display:flex;align-items:center;justify-content:center;gap:6px;color:var(--sub);font-size:13px;font-weight:700}
+.vC .navf button.on{background:var(--ac);color:var(--cr);flex:1.5}
+.vC .navf + .gest{margin-top:0}
+/* C — podsumowanie */
+.vC .dh{display:flex;align-items:center;gap:16px;padding:8px 20px 0}
+.vC .dh .t{font-size:26px;line-height:30px;font-weight:900;letter-spacing:-.5px}
+.vC .dh .s{font-size:14px;color:var(--sub);margin-top:4px}
+.vC .chs{display:flex;gap:8px;padding:16px 20px;flex-wrap:wrap}
+.vC .chs span{font-size:14px;font-weight:700;padding:8px 12px;border-radius:16px;background:rgba(205,214,244,.08)}
+.vC .chs span.g{background:rgba(166,227,161,.16);color:var(--ok)}
+.vC .cc{margin:0 16px;border-radius:24px;background:rgba(205,214,244,.07);padding:14px 16px 10px;flex:none}
+.vC .cc .row{justify-content:space-between;align-items:flex-end}
+.vC .cc .n{font-size:14px;color:var(--sub);font-weight:600}
+.vC .cc .v{font-size:30px;font-weight:900;letter-spacing:-.6px}
+.vC .cc .nx{font-size:14px;color:var(--ok);font-weight:800;background:rgba(166,227,161,.14);padding:6px 10px;border-radius:12px}
+.vC .el{padding:10px 20px 0}
+.vC .el .r{display:flex;align-items:center;gap:10px;padding:9px 0}
+.vC .el .dot{width:10px;height:10px;border-radius:5px;flex:none}
+.vC .el .nm{flex:1;font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vC .el .sets{display:flex;gap:4px}
+.vC .el .sets span{width:28px;height:28px;border-radius:14px;display:grid;place-items:center;font-size:13px;font-weight:800;background:rgba(205,214,244,.08)}
+.vC .el .sets span.h{box-shadow:inset 0 0 0 2px var(--ok);color:var(--ok)}
+.vC .el .u{width:22px;color:var(--ok)}
+.vC .el .u .ic{width:20px;height:20px}
+
+/* =====================================================================
+   D — PLAKAT (poza Mocha)
+   ===================================================================== */
+.vD{--pp:#F1EEE6;--ink:#141414;--sub:#57534B;--or:#FF5A1F;--mid:#D9D4C7;background:var(--pp);color:var(--ink);font-family:Barlow,Roboto,sans-serif}
+.vD.inv{background:var(--ink);color:var(--pp);--sub:#B9B4A8;--mid:#3a3a3a}
+.vD .cd{font-family:'Barlow Condensed','Roboto Condensed',sans-serif;text-transform:uppercase}
+.vD .top{height:52px;display:flex;align-items:center;padding:0 6px;flex:none}
+.vD .ib{width:44px;height:44px;display:grid;place-items:center}
+.vD .top .t{flex:1;text-align:center;font-size:19px;font-weight:700;letter-spacing:.06em}
+.vD .ticks{display:flex;gap:3px;padding:0 16px;flex:none}
+.vD .ticks span{flex:1;height:10px;border:2px solid currentColor}
+.vD .ticks span.d{background:currentColor}
+.vD .ticks span.c{background:var(--or);border-color:var(--or)}
+.vD h1{font-size:46px;line-height:42px;font-weight:800;padding:16px 16px 0;letter-spacing:-.2px}
+.vD .tag{display:inline-block;background:var(--or);color:var(--ink);font-weight:800;font-size:21px;line-height:22px;padding:5px 9px 4px}
+.vD .meta{display:flex;align-items:center;gap:12px;padding:12px 16px 14px;flex:none}
+.vD .meta .s{font-size:15px;line-height:17px;font-weight:600;color:var(--sub);flex:1}
+.vD .meta .clk{font-size:22px;font-weight:700}
+.vD .wt{display:flex;align-items:center;gap:12px;border-top:3px solid currentColor;border-bottom:3px solid currentColor;margin:0 16px;padding:8px 0;flex:none;width:calc(100% - 32px)}
+.vD .wt .l{font-size:14px;font-weight:700;color:var(--sub);writing-mode:vertical-rl;transform:rotate(180deg);letter-spacing:.08em}
+.vD .wt .v{font-size:58px;line-height:56px;font-weight:800}
+.vD .wt .u{background:var(--ink);color:var(--pp);font-size:17px;font-weight:800;padding:4px 7px 3px;margin-left:auto}
+.vD .reps{display:flex;flex-direction:column;justify-content:center;padding:0 16px;gap:10px}
+.vD .reps .lb{font-size:16px;font-weight:700;color:var(--sub);letter-spacing:.08em;display:flex;justify-content:space-between}
+.vD .reps .big{display:flex;align-items:center;justify-content:space-between}
+.vD .sq{width:80px;height:80px;background:var(--ink);color:var(--pp);display:grid;place-items:center}
+.vD .sq .ic{width:36px;height:36px}
+.vD .num{font-size:190px;line-height:150px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-4px}
+.vD .chips{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.vD .chips button{height:50px;border:3px solid var(--ink);font-family:'Barlow Condensed',sans-serif;font-size:24px;font-weight:800;text-align:center}
+.vD .chips button.on{background:var(--or)}
+.vD .act{padding:8px 16px 0;display:flex;flex-direction:column;gap:6px;flex:none}
+.vD .pri{height:72px;background:var(--or);color:var(--ink);font-size:32px;font-weight:800;display:flex;align-items:center;justify-content:space-between;padding:0 20px;width:100%;font-family:'Barlow Condensed',sans-serif;text-transform:uppercase}
+.vD .pri .ic{width:34px;height:34px}
+.vD .sec{display:flex;gap:8px}
+.vD .sec button{flex:1;height:46px;font-family:'Barlow Condensed',sans-serif;text-transform:uppercase;font-weight:700;font-size:18px;text-align:center}
+.vD .sec .u{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}
+.vD .sec .hold{border:3px solid currentColor;flex:1.4}
+/* D — przerwa */
+.vD .rl{display:flex;align-items:center;gap:10px;padding:16px 16px 0;flex:none}
+.vD .rl .s{font-size:16px;font-weight:700;color:var(--sub);flex:1;letter-spacing:.04em}
+.vD .rt{font-size:168px;line-height:150px;font-weight:800;color:var(--or);text-align:center;font-variant-numeric:tabular-nums;letter-spacing:-3px;margin-top:14px;white-space:nowrap}
+.vD .rt small{display:block;font-size:20px;line-height:24px;letter-spacing:.06em;color:var(--sub);font-weight:700}
+.vD .rbar{height:10px;background:var(--mid);margin:12px 16px 0;flex:none}
+.vD .rbar span{display:block;height:100%;background:var(--or);width:0}
+.vD .r3{display:flex;gap:8px;padding:14px 16px 0;flex:none}
+.vD .r3 button{flex:1;height:64px;border:3px solid currentColor;font-family:'Barlow Condensed',sans-serif;font-size:28px;font-weight:800;display:grid;place-items:center}
+.vD .r3 button.p{background:var(--pp);color:var(--ink);border-color:var(--pp)}
+.vD .r3 button .ic{width:30px;height:30px}
+.vD .nb{background:var(--pp);color:var(--ink);margin:16px 16px 0;padding:12px 14px 14px;flex:none}
+.vD .nb .k{font-size:15px;font-weight:700;color:#57534B;letter-spacing:.06em}
+.vD .nb .nm{font-size:32px;line-height:30px;font-weight:800;margin-top:4px}
+.vD .nb .tag{margin-top:10px;font-size:26px;line-height:28px}
+.vD .nb .l{font-size:15px;font-weight:600;color:#57534B;margin-top:8px}
+.vD .pv{display:flex;align-items:center;gap:10px;padding:12px 16px 4px;font-size:18px;font-weight:700;flex:none}
+.vD .pv span{flex:1}
+.vD .pv .ic{width:22px;height:22px}
+/* D — plany */
+.vD .hd{display:flex;justify-content:space-between;align-items:center;padding:14px 16px 0}
+.vD .hd b{font-size:24px;font-weight:800;letter-spacing:.14em}
+.vD .hd span{font-size:20px;font-weight:700}
+.vD .pn{font-size:118px;line-height:96px;font-weight:800;padding:14px 16px 0;letter-spacing:-2px}
+.vD .pm{font-size:20px;font-weight:700;padding:10px 16px 16px;letter-spacing:.02em}
+.vD .start{display:flex;height:76px;margin:0 16px;flex:none;width:calc(100% - 32px)}
+.vD .start span{flex:1;background:var(--ink);color:var(--pp);font-size:40px;font-weight:800;display:flex;align-items:center;padding-left:18px}
+.vD .start i{width:76px;background:var(--or);display:grid;place-items:center}
+.vD .start i .ic{width:36px;height:36px}
+.vD .wk{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;padding:16px 16px 4px}
+.vD .wk span{height:44px;border:3px solid var(--ink);display:grid;place-items:center;font-family:'Barlow Condensed',sans-serif;font-size:17px;font-weight:800}
+.vD .wk span.t{background:var(--ink);color:var(--pp)}
+.vD .wk span.o{border-color:var(--mid);color:#8a857a}
+.vD .wk span.r{border-style:dashed}
+.vD .pl{padding:8px 16px 0}
+.vD .pl .r{display:flex;align-items:center;gap:14px;border-top:3px solid var(--ink);padding:8px 0}
+.vD .pl .r .n{font-size:44px;line-height:44px;font-weight:800;color:var(--or);width:52px}
+.vD .pl .r .nm{font-size:30px;line-height:30px;font-weight:800}
+.vD .pl .r .s{font-family:Barlow,sans-serif;font-size:13px;font-weight:600;color:var(--sub);text-transform:uppercase;letter-spacing:.04em}
+.vD .pl .r .ic{margin-left:auto;width:28px;height:28px}
+.vD .nav{display:flex;border-top:3px solid var(--ink);height:68px;flex:none;margin-top:auto}
+.vD .nav button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-family:'Barlow Condensed',sans-serif;text-transform:uppercase;font-size:15px;font-weight:800;letter-spacing:.04em}
+.vD .nav button .ic{width:22px;height:22px}
+.vD .nav button.on{background:var(--ink);color:var(--pp)}
+.vD .nav + .gest{margin-top:0}
+/* D — podsumowanie */
+.vD .bg{font-size:84px;line-height:72px;font-weight:800;padding:10px 16px 0;letter-spacing:-1px}
+.vD .bs{font-size:20px;font-weight:700;padding:10px 16px 14px;color:var(--sub)}
+.vD .st{display:grid;grid-template-columns:repeat(3,1fr);border-top:3px solid var(--ink);border-bottom:3px solid var(--ink);margin:0 16px}
+.vD .st div{padding:6px 10px 8px;border-left:3px solid var(--ink)}
+.vD .st div:first-child{border-left:0;padding-left:0}
+.vD .st b{display:block;font-size:60px;line-height:58px;font-weight:800}
+.vD .st b.o{color:var(--or)}
+.vD .st span{font-size:16px;font-weight:700;color:var(--sub)}
+.vD .ch{padding:14px 16px 0}
+.vD .ch .t{font-size:20px;font-weight:800}
+.vD .bars{display:flex;align-items:flex-end;gap:6px;height:108px;margin-top:8px}
+.vD .bars div{flex:1;background:var(--ink);position:relative}
+.vD .bars div.o{background:var(--or)}
+.vD .bars div b{position:absolute;top:-20px;left:0;right:0;text-align:center;font-family:'Barlow Condensed',sans-serif;font-size:15px;font-weight:800}
+.vD .bx{display:flex;gap:6px;margin-top:4px}
+.vD .bx span{flex:1;text-align:center;font-family:'Barlow Condensed',sans-serif;font-size:14px;font-weight:700;color:var(--sub)}
+.vD .ls{padding:10px 16px 0}
+.vD .ls .r{display:flex;align-items:center;gap:10px;border-top:2px solid var(--ink);padding:7px 0}
+.vD .ls .r .nm{flex:1;font-size:21px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vD .ls .r .m{font-size:21px;font-weight:700;color:var(--sub)}
+.vD .ls .r .u{background:var(--ink);color:var(--pp);font-size:17px;font-weight:800;padding:3px 7px 2px}
+</style>
+</head>
+<body class="m-variant">
+<div class="page">
+  <div class="phead">
+    <div>
+      <h1>INTERWAŁ — 4 kierunki wyglądu</h1>
+      <p>Ten sam stan w każdym wariancie: plan GÓRA A, poniedziałek 16 listopada. Skala 1 px = 1 dp (telefon 360 × 800 dp).
+        Makiety są klikalne: wybór powtórzeń, −30/+30 s i pauza działają, a „Pomiń ćwiczenie” trzeba przytrzymać.</p>
+    </div>
+    <div class="ref"><img src="obecnie-historia.png" alt="Obecny ekran Historii"><span>Obecnie<br>(Historia, zrzut<br>z emulatora)</span></div>
+  </div>
+
+  <div class="ctl">
+    <div class="seg" id="mode">
+      <button data-m="variant" class="on">Cały wariant</button>
+      <button data-m="screen">Porównaj ekran</button>
+    </div>
+    <div class="seg" id="pickV">
+      <button data-v="A" class="on">A · Tablica wyników</button>
+      <button data-v="B">B · Dziennik serii</button>
+      <button data-v="C">C · Fazy w kolorze</button>
+      <button data-v="D">D · Plakat</button>
+    </div>
+    <div class="seg" id="pickS" hidden>
+      <button data-s="plany" class="on">Plany</button>
+      <button data-s="seria">Seria</button>
+      <button data-s="przerwa">Przerwa</button>
+      <button data-s="sum">Podsumowanie / historia</button>
+    </div>
+    <span class="hint">Strzałki ← → przełączają</span>
+  </div>
+
+  <div class="stage" id="stage">
+
+<!-- ============================ A ============================ -->
+    <div class="pw" data-v="A" data-s="plany"><div class="cap"><span class="cs"><b>Plany</b></span><span class="cv"><b>A</b> · Tablica wyników</span></div>
+    <div class="phone vA"><div class="scr">
+      <div class="sb" data-sb></div>
+      <div class="ahdr row"><span class="brand"><i data-i="wave"></i>INTERWAŁ</span><span class="date">pon. 16 lis</span></div>
+      <div class="hero">
+        <div class="lbl">DZIŚ</div>
+        <div class="pn">GÓRA A</div>
+        <div class="meta">7 ćwiczeń · 22 serie · ~58 min</div>
+        <button class="pri">Rozpocznij trening <i data-i="play"></i></button>
+      </div>
+      <div class="week">
+        <div class="td">Pn<i></i></div><div class="pl">Wt<i></i></div><div>Śr<i style="background:transparent"></i></div><div class="run">Cz<i></i></div><div class="pl">Pt<i></i></div><div class="pl">Sb<i></i></div><div class="run">Nd<i></i></div>
+      </div>
+      <div class="sect"><b>Plany</b><button><i data-i="plus"></i>Nowy</button></div>
+      <div class="plist">
+        <button class="pr"><span class="n">02</span><span><div class="nm">DÓŁ A</div><div class="s">Wt · nogi i stabilizacja · 17 serii</div></span><i data-i="chev"></i></button>
+        <button class="pr"><span class="n">03</span><span><div class="nm">GÓRA B</div><div class="s">Pt · plecy i barki · 22 serie</div></span><i data-i="chev"></i></button>
+        <button class="pr"><span class="n">04</span><span><div class="nm">DÓŁ B</div><div class="s">Sob · tył nóg i kontrola · 17 serii</div></span><i data-i="chev"></i></button>
+      </div>
+      <nav class="nav" style="margin-top:auto">
+        <button class="on"><span class="ip"><i data-i="grid"></i></span>Plany</button>
+        <button><span class="ip"><i data-i="timer"></i></span>Trening</button>
+        <button><span class="ip"><i data-i="chart"></i></span>Historia</button>
+        <button><span class="ip"><i data-i="tune"></i></span>Ustawienia</button>
+      </nav>
+      <div class="gest" style="margin-top:0;background:#181825"></div>
+    </div></div></div>
+
+    <div class="pw" data-v="A" data-s="seria"><div class="cap"><span class="cs"><b>Seria</b></span><span class="cv"><b>A</b> · Tablica wyników</span></div>
+    <div class="phone vA"><div class="scr">
+      <div class="sb" data-sb></div>
+      <div class="top"><button class="ib"><i data-i="undo"></i></button><div class="t">GÓRA A · 3 / 22</div><button class="ib"><i data-i="notes"></i></button><button class="ib"><i data-i="x"></i></button></div>
+      <div class="segs" data-segs="22" data-done="2"></div>
+      <div class="ahead">
+        <div class="row"><span class="pill">SERIA 3 / 3</span><span class="clock"><i data-i="timer"></i>0:34<button class="ib" style="width:36px;height:36px"><i data-i="info"></i></button></span></div>
+        <h1>Wyciskanie sztangi leżąc</h1>
+      </div>
+      <button class="aw"><i data-i="dumbbell"></i><span class="v tn">61,25<span class="u">kg</span></span><span class="up"><i data-i="up"></i>1,25</span><i data-i="pencil"></i></button>
+      <div class="areps grow" data-reps="8" data-target="8" data-tpl="Zapisz {n} powt.">
+        <div class="row lrow"><span>cel <b>8</b></span><span>ostatnio 8 · 8 · <b>8</b></span></div>
+        <div class="row big"><button class="rb" data-act="minus"><i data-i="minus"></i></button><span class="num" data-out>8</span><button class="rb" data-act="plus"><i data-i="plus"></i></button></div>
+        <div class="chips"><button data-set="5">5</button><button data-set="6">6</button><button data-set="7">7</button><button data-set="8">8</button><button data-set="9">9</button><button data-set="10">10</button></div>
+      </div>
+      <div class="act">
+        <button class="pri" data-save><span>Zapisz 8 powt.</span><i data-i="check"></i></button>
+        <div class="row sec"><button class="tb">Bez wyniku</button><button class="hold">Pomiń ćwiczenie<small>przytrzymaj</small></button></div>
+      </div>
+      <div class="gest"></div>
+    </div></div></div>
+
+    <div class="pw" data-v="A" data-s="przerwa"><div class="cap"><span class="cs"><b>Przerwa</b></span><span class="cv"><b>A</b> · Tablica wyników</span></div>
+    <div class="phone vA"><div class="scr">
+      <div class="sb" data-sb></div>
+      <div class="top"><button class="ib"><i data-i="undo"></i></button><div class="t">GÓRA A · 4 / 22</div><button class="ib"><i data-i="notes"></i></button><button class="ib"><i data-i="x"></i></button></div>
+      <div class="segs" data-segs="22" data-done="4"></div>
+      <div class="ahead"><div class="row"><span class="pill r">PRZERWA · PRZED NASTĘPNYM</span><button class="ib" style="width:36px;height:36px"><i data-i="tune"></i></button></div></div>
+      <div class="arest grow" data-rest data-total="120" data-left="87">
+        <div class="tm"><span data-time>1:27</span><small>z <span data-tot>2:00</span></small></div>
+        <div class="bar"><span data-bar></span></div>
+        <div class="row ctl3"><button class="rb" data-act="m30">−30</button><button class="rb p" data-act="pause"><i data-i="pause"></i></button><button class="rb" data-act="p30">+30</button></div>
+      </div>
+      <div class="anext">
+        <div class="lbl">NASTĘPNIE · SERIA 1 / 3</div>
+        <div class="nm">Wiosłowanie sztangą w opadzie</div>
+        <div class="prep"><i data-i="dumbbell"></i>Przygotuj <b>50 kg</b></div>
+        <div class="last">Ostatnio 9 lis: 10 · 10 · 9 powt.</div>
+      </div>
+      <button class="aprev"><i data-i="check"></i><span>Wyciskanie, seria 3 — <b>8 × 61,25 kg</b></span><i data-i="pencil"></i></button>
+      <div class="act"><button class="pri">Zacznij teraz <i data-i="play"></i></button></div>
+      <div class="gest"></div>
+    </div></div></div>
+
+    <div class="pw" data-v="A" data-s="sum"><div class="cap"><span class="cs"><b>Podsumowanie</b></span><span class="cv"><b>A</b> · Tablica wyników</span></div>
+    <div class="phone vA"><div class="scr">
+      <div class="sb" data-sb></div>
+      <div class="top"><button class="ib"><i data-i="back"></i></button><div class="t" style="text-align:left;padding-left:4px">PODSUMOWANIE</div></div>
+      <div class="sumh"><div class="big">Dobra robota.</div><div class="s">GÓRA A · 16 listopada · 18:05</div></div>
+      <div class="stats"><div><b>22</b><span>serie</span></div><div><b class="g">2</b><span>progresje</span></div><div><b>0</b><span>braków</span></div></div>
+      <div class="chart">
+        <div class="lbl">WYCISKANIE SZTANGI LEŻĄC</div>
+        <div class="row"><span class="v tn">61,25 kg</span><span class="d">+6,25 kg od 12 paź</span></div>
+        <svg data-line="55,56.25,57.5,58.75,60,61.25" data-c="#CBA6F7" width="320" height="86"></svg>
+        <div class="xl"><span>12.10</span><span>19.10</span><span>26.10</span><span>2.11</span><span>9.11</span><span>16.11</span></div>
+      </div>
+      <div class="er"><div class="nm"><div>Wyciskanie sztangi leżąc</div><span>8 · 8 · 8 × 61,25 kg</span></div><span class="bd">→ 62,5 kg</span><i data-i="pencil"></i></div>
+      <div class="er"><div class="nm"><div>Wiosłowanie sztangą w opadzie</div><span>10 · 10 · 10 × 50 kg</span></div><span class="bd">→ 51,25 kg</span><i data-i="pencil"></i></div>
+      <div class="er"><div class="nm"><div>Wyciskanie hantli nad głowę</div><span>12 · 11 · 10 × 16 kg</span></div><i data-i="pencil"></i></div>
+      <div class="er"><div class="nm"><div>Rozpiętki</div><span>15 · 14 · 12 × 10 kg</span></div><i data-i="pencil"></i></div>
+      <div class="gest"></div>
+    </div></div></div>
+
+<!-- ============================ B ============================ -->
+    <div class="pw" data-v="B" data-s="plany" hidden><div class="cap"><span class="cs"><b>Plany</b></span><span class="cv"><b>B</b> · Dziennik serii</span></div>
+    <div class="phone vB"><div class="scr">
+      <div class="sb" data-sb style="background:#181825"></div>
+      <div class="phd" style="background:#181825;padding-bottom:12px"><h2>Plany</h2><button><i data-i="plus"></i>Nowy</button></div>
+      <div class="nxt">
+        <div><div class="k">DZIŚ · PONIEDZIAŁEK</div><div class="n">GÓRA A</div><div class="s mono">22 serie · ~58 min</div></div>
+        <button class="go"><i data-i="play"></i>Start</button>
+      </div>
+      <div class="pt h"><span>ĆWICZENIE</span><span>SERIE</span><span>KG</span></div>
+      <div class="pt r"><span>Rozgrzewka</span><span class="mono">5:00</span><span class="mono">—</span></div>
+      <div class="pt r"><span>Wyciskanie sztangi leżąc</span><span class="mono">3×8</span><span class="mono">61,25<span class="up">↑</span></span></div>
+      <div class="pt r"><span>Wiosłowanie sztangą w opadzie</span><span class="mono">3×10</span><span class="mono">50</span></div>
+      <div class="pt r"><span>Wyciskanie hantli nad głowę</span><span class="mono">3×12</span><span class="mono">16</span></div>
+      <div class="pt r"><span>Rozpiętki</span><span class="mono">3×15</span><span class="mono">10</span></div>
+      <div class="pt r"><span>Wznosy bokiem</span><span class="mono">3×12</span><span class="mono">8</span></div>
+      <div class="pt r"><span><i data-i="link" class="lk"></i>Wyciskanie francuskie</span><span class="mono">3×12</span><span class="mono">25</span></div>
+      <div class="pt r"><span><i data-i="link" class="lk"></i>Uginanie młotkowe</span><span class="mono">3×12</span><span class="mono">14</span></div>
+      <div style="height:14px"></div>
+      <button class="op"><b>DÓŁ A</b><span>Wt · 17 serii</span><i data-i="chev"></i></button>
+      <button class="op"><b>GÓRA B</b><span>Pt · 22 serie</span><i data-i="chev"></i></button>
+      <button class="op"><b>DÓŁ B</b><span>Sob · 17 serii</span><i data-i="chev"></i></button>
+      <nav class="nav" style="margin-top:auto">
+        <button class="on"><i data-i="grid"></i>Plany</button><button><i data-i="timer"></i>Trening</button><button><i data-i="chart"></i>Historia</button><button><i data-i="tune"></i>Ustawienia</button>
+      </nav>
+      <div class="gest" style="margin-top:0;background:#181825"></div>
+    </div></div></div>
+
+    <div class="pw" data-v="B" data-s="seria" hidden><div class="cap"><span class="cs"><b>Seria</b></span><span class="cv"><b>B</b> · Dziennik serii</span></div>
+    <div class="phone vB"><div class="scr">
+      <div class="sb" data-sb style="background:#181825"></div>
+      <div class="top"><button class="ib"><i data-i="undo"></i></button><div class="t">GÓRA A <span class="mono">3/22</span></div><span class="clock mono"><i data-i="timer"></i>0:34</span><button class="ib"><i data-i="notes"></i></button><button class="ib"><i data-i="x"></i></button></div>
+      <div class="segs" data-segs="22" data-done="2"></div>
+      <div class="ex"><div class="grow"><h2>Wyciskanie sztangi leżąc</h2><div class="s mono">3 × 6–8 · przerwy 3:00 / 2:00</div></div><button class="ib"><i data-i="info"></i></button></div>
+      <div class="tb th"><span>SERIA</span><span>OSTATNIO</span><span>KG</span><span>POWT</span><span></span></div>
+      <div class="tb tr done mono"><span>1</span><span class="p">8 × 60</span><span>61,25</span><span>8</span><span class="ok"><i data-i="check"></i></span></div>
+      <div class="tb tr done mono"><span>2</span><span class="p">8 × 60</span><span>61,25</span><span>8</span><span class="ok"><i data-i="check"></i></span></div>
+      <div class="tb tr act mono"><span>3</span><span class="p">8 × 60</span><span data-kgout>61,25</span><span><span class="box" data-out>8</span></span><span class="cir"></span></div>
+      <div class="dl grow">
+        <div class="h">DALEJ</div>
+        <div class="r"><span>Wiosłowanie sztangą w opadzie</span><span class="mono">3×10 · 50 kg</span></div>
+        <div class="r"><span>Wyciskanie hantli nad głowę</span><span class="mono">3×12 · 16 kg</span></div>
+        <div class="r"><span>Rozpiętki</span><span class="mono">3×15 · 10 kg</span></div>
+      </div>
+      <div class="pad" data-reps="8" data-target="8" data-tpl="Zapisz serię 3 · {n} powt." data-kg="61.25">
+        <div class="stp">
+          <div><div class="l">KG</div><div class="row"><button class="sb2" data-kgact="minus"><i data-i="minus"></i></button><span class="v mono" data-kgout>61,25</span><button class="sb2" data-kgact="plus"><i data-i="plus"></i></button></div></div>
+          <div><div class="l">POWT</div><div class="row"><button class="sb2" data-act="minus"><i data-i="minus"></i></button><span class="v mono" data-out>8</span><button class="sb2" data-act="plus"><i data-i="plus"></i></button></div></div>
+        </div>
+        <div class="chips"><button data-set="5">5</button><button data-set="6">6</button><button data-set="7">7</button><button data-set="8">8</button><button data-set="9">9</button><button data-set="10">10</button><button data-set="11">11</button><button data-set="12">12</button></div>
+        <button class="pri" data-save><span>Zapisz serię 3 · 8 powt.</span><i data-i="check"></i></button>
+        <div class="row sec"><button class="tb2">Bez wyniku</button><button class="hold">Pomiń · przytrzymaj</button></div>
+      </div>
+      <div class="gest" style="margin-top:0;background:#181825"></div>
+    </div></div></div>
+
+    <div class="pw" data-v="B" data-s="przerwa" hidden><div class="cap"><span class="cs"><b>Przerwa</b></span><span class="cv"><b>B</b> · Dziennik serii</span></div>
+    <div class="phone vB"><div class="scr">
+      <div class="sb" data-sb style="background:#89B4FA;color:#11111B"></div>
+      <div class="rest" data-rest data-total="120" data-left="87">
+        <div class="l"><span>PRZERWA <span data-tot>2:00</span> · PRZED NASTĘPNYM</span><button class="ib"><i data-i="tune"></i></button></div>
+        <div class="m"><span class="tm" data-time>1:27</span><button data-act="m30">−30</button><button data-act="p30">+30</button><button class="p" data-act="pause"><i data-i="pause"></i></button></div>
+        <div class="br"><span data-bar></span></div>
+      </div>
+      <div class="top" style="height:48px"><button class="ib"><i data-i="undo"></i></button><div class="t">GÓRA A <span class="mono">4/22</span></div><button class="ib"><i data-i="notes"></i></button><button class="ib"><i data-i="x"></i></button></div>
+      <div class="doneEx"><span class="ok"><i data-i="check"></i></span><span class="grow">Wyciskanie sztangi leżąc</span><span class="mono">8·8·8 @61,25</span><i data-i="pencil"></i></div>
+      <div class="ex"><div class="grow"><h2>Wiosłowanie sztangą w opadzie</h2><div class="s mono">3 × 8–10 · przerwy 3:00 / 2:00</div><span class="prepc"><i data-i="dumbbell"></i>Przygotuj 50 kg</span></div><button class="ib"><i data-i="info"></i></button></div>
+      <div class="tb th"><span>SERIA</span><span>OSTATNIO</span><span>KG</span><span>POWT</span><span></span></div>
+      <div class="tb tr nx mono"><span>1</span><span class="p">10 × 50</span><span>50</span><span>–</span><span class="cir"></span></div>
+      <div class="tb tr mono"><span>2</span><span class="p">10 × 50</span><span>50</span><span>–</span><span class="cir"></span></div>
+      <div class="tb tr mono"><span>3</span><span class="p">9 × 50</span><span>50</span><span>–</span><span class="cir"></span></div>
+      <div class="dl grow">
+        <div class="h">DALEJ</div>
+        <div class="r"><span>Wyciskanie hantli nad głowę</span><span class="mono">3×12 · 16 kg</span></div>
+        <div class="r"><span>Rozpiętki</span><span class="mono">3×15 · 10 kg</span></div>
+      </div>
+      <div class="pad" style="padding-bottom:6px"><button class="pri">Zacznij serię 1 teraz<i data-i="play"></i></button></div>
+      <div class="gest" style="margin-top:0;background:#181825"></div>
+    </div></div></div>
+
+    <div class="pw" data-v="B" data-s="sum" hidden><div class="cap"><span class="cs"><b>Historia</b></span><span class="cv"><b>B</b> · Dziennik serii</span></div>
+    <div class="phone vB"><div class="scr">
+      <div class="sb" data-sb style="background:#181825"></div>
+      <div class="phd" style="background:#181825;padding-bottom:12px"><h2>Historia</h2></div>
+      <div class="sgc"><button class="on">Treningi</button><button>Progres ćwiczeń</button></div>
+      <div class="ss open"><span class="d">16.11</span><b>GÓRA A</b><span class="x">22 serie</span><i data-i="chev" style="transform:rotate(90deg)"></i></div>
+      <div class="hx">
+        <div class="tot">22/22 serii · 0 braków · <b>2× progres</b></div>
+        <div class="r"><span class="n">Wyciskanie sztangi leżąc</span><svg data-spark="55,56.25,57.5,58.75,60,61.25" width="64" height="26"></svg><span class="m">8·8·8 @61,25 <span class="up">↑62,5</span></span></div>
+        <div class="r"><span class="n">Wiosłowanie sztangą w opadzie</span><svg data-spark="45,46.25,47.5,47.5,48.75,50" width="64" height="26"></svg><span class="m">10·10·10 @50 <span class="up">↑51,25</span></span></div>
+        <div class="r"><span class="n">Wyciskanie hantli nad głowę</span><svg data-spark="14,14,15,15,16,16" width="64" height="26"></svg><span class="m">12·11·10 @16</span></div>
+        <div class="r"><span class="n">Rozpiętki</span><svg data-spark="8,8,9,9,10,10" width="64" height="26"></svg><span class="m">15·14·12 @10</span></div>
+        <div class="r"><span class="n">Wznosy bokiem</span><svg data-spark="7,7,7.5,7.5,8,8" width="64" height="26"></svg><span class="m">12·12·11 @8</span></div>
+      </div>
+      <div class="ss"><span class="d">15.11</span><b>DÓŁ B</b><span class="x">17 serii</span><i data-i="chev"></i></div>
+      <div class="ss"><span class="d">14.11</span><b>GÓRA B</b><span class="x w">2 braki</span><i data-i="chev"></i></div>
+      <div class="ss"><span class="d">10.11</span><b>DÓŁ A</b><span class="x">17 serii</span><i data-i="chev"></i></div>
+      <div class="ss"><span class="d">9.11</span><b>GÓRA A</b><span class="x">22 serie</span><i data-i="chev"></i></div>
+      <nav class="nav" style="margin-top:auto">
+        <button><i data-i="grid"></i>Plany</button><button><i data-i="timer"></i>Trening</button><button class="on"><i data-i="chart"></i>Historia</button><button><i data-i="tune"></i>Ustawienia</button>
+      </nav>
+      <div class="gest" style="margin-top:0;background:#181825"></div>
+    </div></div></div>
+
+<!-- ============================ C ============================ -->
+    <div class="pw" data-v="C" data-s="plany" hidden><div class="cap"><span class="cs"><b>Plany</b></span><span class="cv"><b>C</b> · Fazy w kolorze</span></div>
+    <div class="phone vC"><div class="scr">
+      <div class="sb" data-sb></div>
+      <div class="hd"><div class="s">Poniedziałek, 16 listopada</div><h2>Ten tydzień</h2></div>
+      <div class="wk">
+        <div><div class="d">Pn</div><div class="c t">16</div></div>
+        <div><div class="d">Wt</div><div class="c p">17</div></div>
+        <div><div class="d">Śr</div><div class="c off">18</div></div>
+        <div><div class="d">Cz</div><div class="c run">19</div></div>
+        <div><div class="d">Pt</div><div class="c b">20</div></div>
+        <div><div class="d">Sb</div><div class="c g">21</div></div>
+        <div><div class="d">Nd</div><div class="c run">22</div></div>
+      </div>
+      <div class="hero">
+        <div class="k"><span>DZIŚ</span><span>~58 min</span></div>
+        <div class="pn">GÓRA A</div>
+        <div class="m">Siła i objętość · 7 ćwiczeń · 22 serie</div>
+        <button><i data-i="play"></i>Start</button>
+      </div>
+      <div class="tiles">
+        <div class="tile"><span class="dt" style="background:#FAB387">WT</span><span class="nm">DÓŁ A</span><span class="s">17 serii</span></div>
+        <div class="tile"><span class="dt" style="background:#89B4FA">PT</span><span class="nm">GÓRA B</span><span class="s">22 serie</span></div>
+        <div class="tile"><span class="dt" style="background:#A6E3A1">SB</span><span class="nm">DÓŁ B</span><span class="s">17 serii</span></div>
+        <div class="tile new"><i data-i="plus"></i>Nowy plan</div>
+      </div>
+      <nav class="navf">
+        <button class="on"><i data-i="grid"></i>Plany</button><button><i data-i="timer"></i></button><button><i data-i="chart"></i></button><button><i data-i="tune"></i></button>
+      </nav>
+      <div class="gest"></div>
+    </div></div></div>
+
+    <div class="pw" data-v="C" data-s="seria" hidden><div class="cap"><span class="cs"><b>Seria</b></span><span class="cv"><b>C</b> · Fazy w kolorze</span></div>
+    <div class="phone vC ph-set"><div class="scr">
+      <div class="sb" data-sb></div>
+      <div class="top"><button class="ib"><i data-i="undo"></i></button><div class="t">3 / 22</div><button class="ib"><i data-i="notes"></i></button><button class="ib"><i data-i="x"></i></button></div>
+      <div class="eprog" data-eprog="1:1,3:0.67c,3:0,3:0,3:0,3:0,6:0"></div>
+      <div class="ph"><span class="chip">SERIA 3 Z 3</span><span class="chip g"><i data-i="timer"></i>0:34</span></div>
+      <h1>Wyciskanie sztangi leżąc</h1>
+      <div class="grow" style="display:flex;flex-direction:column;justify-content:center;gap:14px" data-reps="8" data-target="8" data-tpl="Zapisz {n} powt.">
+        <div class="ring" style="width:232px;height:232px">
+          <svg width="232" height="232" viewBox="0 0 232 232"><circle cx="116" cy="116" r="104" fill="none" stroke="rgba(205,214,244,.12)" stroke-width="16"/><circle data-ring data-c="653.45" cx="116" cy="116" r="104" fill="none" stroke="#CBA6F7" stroke-width="16" stroke-linecap="round" stroke-dasharray="653.45" stroke-dashoffset="0"/><circle data-over data-c="653.45" cx="116" cy="116" r="104" fill="none" stroke="#A6E3A1" stroke-width="16" stroke-linecap="round" stroke-dasharray="653.45" stroke-dashoffset="653.45"/></svg>
+          <div class="in"><div class="n" data-out>8</div><div class="o">z 8 powt.</div></div>
+        </div>
+        <div class="rr"><button class="cb" data-act="minus"><i data-i="minus"></i></button><div class="wt"><button><i data-i="dumbbell"></i>61,25 kg<span class="u">↑</span></button></div><button class="cb" data-act="plus"><i data-i="plus"></i></button></div>
+        <div class="wt"><span class="l">Ostatnio 8 · 8 · 8 @ 60 kg</span></div>
+      </div>
+      <div class="act">
+        <button class="pri" data-save><span>Zapisz 8 powt.</span><i data-i="check"></i></button>
+        <div class="sec"><button>Bez wyniku</button><button class="hold">Przytrzymaj, by pominąć</button></div>
+      </div>
+      <div class="gest"></div>
+    </div></div></div>
+
+    <div class="pw" data-v="C" data-s="przerwa" hidden><div class="cap"><span class="cs"><b>Przerwa</b></span><span class="cv"><b>C</b> · Fazy w kolorze</span></div>
+    <div class="phone vC ph-rest"><div class="scr">
+      <div class="sb" data-sb></div>
+      <div class="top"><button class="ib"><i data-i="undo"></i></button><div class="t">4 / 22</div><button class="ib"><i data-i="notes"></i></button><button class="ib"><i data-i="x"></i></button></div>
+      <div class="eprog" data-eprog="1:1,3:1,3:0,3:0,3:0,3:0,6:0"></div>
+      <div class="ph"><span class="chip r">PRZERWA</span><button class="chip g"><i data-i="tune"></i>2:00</button></div>
+      <div class="grow" style="display:flex;flex-direction:column;justify-content:center;gap:16px" data-rest data-total="120" data-left="87">
+        <div class="ring" style="width:236px;height:236px">
+          <svg width="236" height="236" viewBox="0 0 236 236"><circle cx="118" cy="118" r="106" fill="none" stroke="rgba(148,226,213,.16)" stroke-width="14"/><circle data-rring data-c="666.02" cx="118" cy="118" r="106" fill="none" stroke="#94E2D5" stroke-width="14" stroke-linecap="round" stroke-dasharray="666.02" stroke-dashoffset="0"/></svg>
+          <div class="in"><div class="n" style="font-size:80px;font-weight:700;letter-spacing:-3px" data-time>1:27</div><div class="o">z <span data-tot>2:00</span></div></div>
+        </div>
+        <div class="rr"><button class="cb" data-act="m30">−30</button><button class="cb big" data-act="pause"><i data-i="pause"></i></button><button class="cb" data-act="p30">+30</button></div>
+      </div>
+      <div class="card">
+        <div class="k"><span>ZA CHWILĘ</span><span>SERIA 1 Z 3</span></div>
+        <div class="nm">Wiosłowanie sztangą w opadzie</div>
+        <span class="pc"><i data-i="dumbbell"></i>Przygotuj 50 kg</span>
+        <div class="l">Ostatnio 10 · 10 · 9 powt.</div>
+      </div>
+      <button class="prev"><i data-i="check"></i><span>Wyciskanie · <b>8 × 61,25 kg</b></span><i data-i="pencil"></i></button>
+      <div class="act"><button class="pri r">Zacznij teraz <i data-i="play"></i></button></div>
+      <div class="gest"></div>
+    </div></div></div>
+
+    <div class="pw" data-v="C" data-s="sum" hidden><div class="cap"><span class="cs"><b>Podsumowanie</b></span><span class="cv"><b>C</b> · Fazy w kolorze</span></div>
+    <div class="phone vC ph-done"><div class="scr">
+      <div class="sb" data-sb></div>
+      <div class="top"><button class="ib"><i data-i="back"></i></button><div class="t" style="text-align:left">Podsumowanie</div></div>
+      <div class="dh">
+        <div class="ring" style="width:96px;height:96px;flex:none">
+          <svg width="96" height="96" viewBox="0 0 96 96"><circle cx="48" cy="48" r="41" fill="none" stroke="#A6E3A1" stroke-width="10"/></svg>
+          <div class="in" style="color:#A6E3A1"><i data-i="check" style="width:40px;height:40px"></i></div>
+        </div>
+        <div><div class="t">Trening ukończony</div><div class="s">GÓRA A · 16 lis · 18:05</div></div>
+      </div>
+      <div class="chs"><span>22 serie</span><span class="g">↑ 2 progresje</span><span>0 braków</span></div>
+      <div class="cc">
+        <div class="n">Wyciskanie sztangi leżąc</div>
+        <div class="row"><span class="v">61,25 kg</span><span class="nx">następnie 62,5 kg</span></div>
+        <svg data-line="55,56.25,57.5,58.75,60,61.25" data-c="#CBA6F7" data-fill="1" width="296" height="80"></svg>
+      </div>
+      <div class="el">
+        <div class="r"><span class="dot" style="background:#CBA6F7"></span><span class="nm">Wyciskanie sztangi</span><span class="sets"><span class="h">8</span><span class="h">8</span><span class="h">8</span></span><span class="u"><i data-i="up"></i></span></div>
+        <div class="r"><span class="dot" style="background:#CBA6F7"></span><span class="nm">Wiosłowanie w opadzie</span><span class="sets"><span class="h">10</span><span class="h">10</span><span class="h">10</span></span><span class="u"><i data-i="up"></i></span></div>
+        <div class="r"><span class="dot" style="background:#CBA6F7"></span><span class="nm">Hantle nad głowę</span><span class="sets"><span class="h">12</span><span>11</span><span>10</span></span><span class="u"></span></div>
+        <div class="r"><span class="dot" style="background:#CBA6F7"></span><span class="nm">Rozpiętki</span><span class="sets"><span class="h">15</span><span>14</span><span>12</span></span><span class="u"></span></div>
+        <div class="r"><span class="dot" style="background:#CBA6F7"></span><span class="nm">Wznosy bokiem</span><span class="sets"><span class="h">12</span><span class="h">12</span><span>11</span></span><span class="u"></span></div>
+      </div>
+      <div class="gest"></div>
+    </div></div></div>
+
+<!-- ============================ D ============================ -->
+    <div class="pw" data-v="D" data-s="plany" hidden><div class="cap"><span class="cs"><b>Plany</b></span><span class="cv"><b>D</b> · Plakat</span></div>
+    <div class="phone vD"><div class="scr">
+      <div class="sb" data-sb></div>
+      <div class="hd cd"><b>INTERWAŁ</b><span>PN 16.11</span></div>
+      <div class="pn cd">GÓRA A</div>
+      <div class="pm cd">7 ćwiczeń / 22 serie / ~58 min</div>
+      <button class="start cd"><span>START</span><i><i data-i="arrow"></i></i></button>
+      <div class="wk"><span class="t">PN</span><span>WT</span><span class="o">ŚR</span><span class="o r">CZ</span><span>PT</span><span>SB</span><span class="o r">ND</span></div>
+      <div class="pl cd">
+        <div class="r"><span class="n">02</span><div><div class="nm">DÓŁ A</div><div class="s">Wt · 17 serii</div></div><i data-i="arrow"></i></div>
+        <div class="r"><span class="n">03</span><div><div class="nm">GÓRA B</div><div class="s">Pt · 22 serie</div></div><i data-i="arrow"></i></div>
+        <div class="r"><span class="n">04</span><div><div class="nm">DÓŁ B</div><div class="s">Sob · 17 serii</div></div><i data-i="arrow"></i></div>
+      </div>
+      <nav class="nav">
+        <button class="on"><i data-i="grid"></i>Plany</button><button><i data-i="timer"></i>Trening</button><button><i data-i="chart"></i>Historia</button><button><i data-i="tune"></i>Ustawienia</button>
+      </nav>
+      <div class="gest"></div>
+    </div></div></div>
+
+    <div class="pw" data-v="D" data-s="seria" hidden><div class="cap"><span class="cs"><b>Seria</b></span><span class="cv"><b>D</b> · Plakat</span></div>
+    <div class="phone vD"><div class="scr">
+      <div class="sb" data-sb></div>
+      <div class="top"><button class="ib"><i data-i="undo"></i></button><div class="t cd">GÓRA A — 03/22</div><button class="ib"><i data-i="notes"></i></button><button class="ib"><i data-i="x"></i></button></div>
+      <div class="ticks" data-ticks="22" data-done="2"></div>
+      <h1 class="cd">Wyciskanie sztangi leżąc</h1>
+      <div class="meta cd"><span class="tag">SERIA 3/3</span><span class="s">Cel 8<br>ostatnio 8-8-8</span><span class="clk">0:34</span></div>
+      <button class="wt cd"><span class="l">CIĘŻAR</span><span class="v">61,25 KG</span><span class="u">+1,25</span><i data-i="pencil"></i></button>
+      <div class="reps grow" data-reps="8" data-target="8" data-tpl="Zapisz {n} powt.">
+        <div class="big"><button class="sq" data-act="minus"><i data-i="minus"></i></button><span class="num cd" data-out>8</span><button class="sq" data-act="plus"><i data-i="plus"></i></button></div>
+        <div class="chips"><button data-set="5">5</button><button data-set="6">6</button><button data-set="7">7</button><button data-set="8">8</button><button data-set="9">9</button><button data-set="10">10</button></div>
+      </div>
+      <div class="act">
+        <button class="pri" data-save><span>Zapisz 8 powt.</span><i data-i="check"></i></button>
+        <div class="sec"><button class="u">Bez wyniku</button><button class="hold">Pomiń — przytrzymaj</button></div>
+      </div>
+      <div class="gest"></div>
+    </div></div></div>
+
+    <div class="pw" data-v="D" data-s="przerwa" hidden><div class="cap"><span class="cs"><b>Przerwa</b></span><span class="cv"><b>D</b> · Plakat</span></div>
+    <div class="phone vD inv"><div class="scr">
+      <div class="sb" data-sb></div>
+      <div class="top"><button class="ib"><i data-i="undo"></i></button><div class="t cd">GÓRA A — 04/22</div><button class="ib"><i data-i="notes"></i></button><button class="ib"><i data-i="x"></i></button></div>
+      <div class="ticks" data-ticks="22" data-done="4"></div>
+      <div class="rl cd"><span class="tag">PRZERWA</span><span class="s">Przed następnym ćwiczeniem</span><button class="ib" style="width:36px;height:36px"><i data-i="tune"></i></button></div>
+      <div data-rest data-total="120" data-left="87" style="flex:none">
+        <div class="rt cd"><span data-time>1:27</span><small>z <span data-tot>2:00</span></small></div>
+        <div class="rbar"><span data-bar></span></div>
+        <div class="r3"><button data-act="m30">−30</button><button class="p" data-act="pause"><i data-i="pause"></i></button><button data-act="p30">+30</button></div>
+      </div>
+      <div class="nb cd">
+        <div class="k">Następnie — seria 1/3</div>
+        <div class="nm">Wiosłowanie sztangą w opadzie</div>
+        <span class="tag">Przygotuj 50 kg</span>
+        <div class="l">Ostatnio 10-10-9</div>
+      </div>
+      <button class="pv cd"><i data-i="check"></i><span>Wyciskanie — 8 × 61,25 kg</span><i data-i="pencil"></i></button>
+      <div class="act" style="margin-top:auto"><button class="pri"><span>Zacznij teraz</span><i data-i="play"></i></button></div>
+      <div class="gest" style="margin-top:0"></div>
+    </div></div></div>
+
+    <div class="pw" data-v="D" data-s="sum" hidden><div class="cap"><span class="cs"><b>Podsumowanie</b></span><span class="cv"><b>D</b> · Plakat</span></div>
+    <div class="phone vD"><div class="scr">
+      <div class="sb" data-sb></div>
+      <div class="top"><button class="ib"><i data-i="back"></i></button><div class="t cd" style="text-align:left">Podsumowanie</div></div>
+      <div class="bg cd">Dobra<br>robota.</div>
+      <div class="bs cd">GÓRA A — 16.11 — 18:05</div>
+      <div class="st cd"><div><b>22</b><span>serie</span></div><div><b class="o">2</b><span>progresje</span></div><div><b>0</b><span>braki</span></div></div>
+      <div class="ch cd">
+        <div class="t">Wyciskanie leżąc — 55 → 61,25 kg</div>
+        <div class="bars" style="margin-top:28px" data-bars="55,56.25,57.5,58.75,60,61.25" data-min="50"></div>
+        <div class="bx"><span>12.10</span><span>19.10</span><span>26.10</span><span>2.11</span><span>9.11</span><span>16.11</span></div>
+      </div>
+      <div class="ls cd">
+        <div class="r"><span class="nm">Wyciskanie sztangi</span><span class="m">8-8-8</span><span class="u">→ 62,5</span></div>
+        <div class="r"><span class="nm">Wiosłowanie</span><span class="m">10-10-10</span><span class="u">→ 51,25</span></div>
+        <div class="r"><span class="nm">Hantle nad głowę</span><span class="m">12-11-10</span></div>
+        <div class="r"><span class="nm">Rozpiętki</span><span class="m">15-14-12</span></div>
+      </div>
+      <div class="gest"></div>
+    </div></div></div>
+
+  </div>
+
+  <div class="notes" id="notes-A">
+    <div><h3>Pomysł</h3><p class="lead">Ekran jak tablica wyników: zero kart z ramkami, strefy rozróżnione tylko odcieniem tła. Ciężar i liczba powtórzeń są największe na ekranie, a jedna główna akcja leży w zasięgu kciuka.</p></div>
+    <div><h3>Lepiej na siłowni</h3><ul><li>Liczby 120+ dp czytelne z odległości ławki</li><li>Przyciski −/+ 76 dp i kafelki 50 dp — łatwo trafić</li><li>6 kafelków wokół celu zamiast 12</li><li>Opisy schowane za ikoną „i”</li></ul></div>
+    <div><h3>Słabiej</h3><ul><li>Najmniej „charakteru” z czterech</li><li>Nie widać całego ćwiczenia (serie 1–2) naraz</li><li>Przerwa i seria różnią się głównie kolorem licznika</li></ul></div>
+    <div><h3>Wdrożenie w Compose</h3><ul><li>Najprostsze: Roboto i obecna paleta</li><li>Zmiany: Theme.kt, usunięcie ramek z Panel, nowy układ WorkoutScreen</li><li>Bez nowych bibliotek i fontów</li></ul></div>
+  </div>
+  <div class="notes" id="notes-B" hidden>
+    <div><h3>Pomysł</h3><p class="lead">Notes trenera: trening jako tabela serii (OSTATNIO · KG · POWT · ✓), odhaczanie wiersz po wierszu. Przerwa nie zmienia ekranu — jest kolorowym paskiem na górze, a pod nim widać, co dalej.</p></div>
+    <div><h3>Lepiej na siłowni</h3><ul><li>Całe ćwiczenie i poprzedni wynik każdej serii widoczne naraz</li><li>Szybka korekta: ołówek przy zrobionym ćwiczeniu</li><li>Panel wprowadzania zawsze na dole, w tym samym miejscu</li><li>Najmniej przełączania ekranów</li></ul></div>
+    <div><h3>Słabiej</h3><ul><li>Gęste — mniejsze liczby, gorzej z daleka</li><li>Cele dotyku 40 dp zamiast 64+</li><li>Najmniej efektowne wizualnie</li></ul></div>
+    <div><h3>Wdrożenie w Compose</h3><ul><li>FontFamily.Monospace (lub Roboto Mono w res/font)</li><li>Wiersze tabeli jako Row z wagami kolumn</li><li>Przerwa jako stan nagłówka WorkoutScreen zamiast osobnego układu</li></ul></div>
+  </div>
+  <div class="notes" id="notes-C" hidden>
+    <div><h3>Pomysł</h3><p class="lead">Kolor całego tła mówi, jaka trwa faza: fiolet = seria, morski = przerwa, zielony = koniec. Pierścień wypełnia się do celu powtórzeń, a po jego przekroczeniu dochodzi zielony łuk. Przerwa ma odliczający pierścień.</p></div>
+    <div><h3>Lepiej na siłowni</h3><ul><li>Fazę widać kątem oka z 2–3 m</li><li>Pierścień od razu pokazuje „cel osiągnięty”</li><li>Pasek postępu według ćwiczeń, nie 22 kresek</li><li>Najwięcej charakteru przy zachowaniu Mocha</li></ul></div>
+    <div><h3>Słabiej</h3><ul><li>Najwięcej pracy: Canvas, gradienty, animacje</li><li>Kolorowe tło trochę odchodzi od reszty środowiska</li><li>Kafelki planów to nadal karty (ale kolorowe)</li></ul></div>
+    <div><h3>Wdrożenie w Compose</h3><ul><li>Canvas.drawArc dla pierścieni</li><li>animateColorAsState dla tła fazy</li><li>Pływający dolny pasek jako własny komponent</li><li>Bez nowych fontów</li></ul></div>
+  </div>
+  <div class="notes" id="notes-D" hidden>
+    <div><h3>Pomysł</h3><p class="lead">Sportowy plakat: jasny papier, czarna wąska typografia wersalikami i jeden sygnałowy pomarańcz. Przerwa odwraca kolory na czarny ekran z pomarańczowym zegarem, więc fazę widać od razu.</p></div>
+    <div><h3>Lepiej na siłowni</h3><ul><li>Największe cyfry (190 dp) i najwyższy kontrast</li><li>Dobrze widać w jasnej sali i na słońcu</li><li>Wyraźny, rozpoznawalny styl</li></ul></div>
+    <div><h3>Słabiej</h3><ul><li>Poza Catppuccin Mocha — odstaje od reszty komputera</li><li>Jasne tło razi wieczorem (można dodać ciemny wariant)</li><li>Wersaliki czyta się wolniej w długich nazwach</li></ul></div>
+    <div><h3>Wdrożenie w Compose</h3><ul><li>Font Barlow Condensed (licencja OFL) w res/font</li><li>RectangleShape zamiast zaokrągleń</li><li>Odwrócony motyw dla przerwy (osobny ColorScheme)</li></ul></div>
+  </div>
+</div>
+
+<script>
+const ICONS={
+  back:'M19 12H5M11 18l-6-6 6-6',
+  undo:'M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
+  x:'M18 6 6 18M6 6l12 12',
+  notes:'M4 6h13M4 11h9M4 16h6M14.5 19.5l.6-2.6 5-5a1.4 1.4 0 0 1 2 2l-5 5z',
+  pause:{d:'M9 5.5v13M15 5.5v13',w:3},
+  play:{d:'M8 5.2v13.6a.8.8 0 0 0 1.2.7l10.6-6.8a.8.8 0 0 0 0-1.4L9.2 4.5A.8.8 0 0 0 8 5.2z',fill:1},
+  plus:'M12 5v14M5 12h14',
+  minus:'M5 12h14',
+  pencil:'M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17zM14.5 7.5l3 3',
+  info:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 7.6v.1',
+  check:{d:'M5 12.5l4.5 4.5L19 7.5',w:2.4},
+  timer:'M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4.5l2.5 1.5M9.5 2.5h5',
+  chart:{d:'M5 20v-8M12 20V5M19 20v-5',w:2.6},
+  grid:'M4.5 4.5h6v6h-6zM13.5 4.5h6v6h-6zM4.5 13.5h6v6h-6zM13.5 13.5h6v6h-6z',
+  tune:'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',
+  chev:'M9 6l6 6-6 6',
+  arrow:{d:'M4 12h15M13 6l6 6-6 6',w:2.4},
+  link:'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
+  dumbbell:{d:'M6.5 7v10M3.5 9.5v5M17.5 7v10M20.5 9.5v5M6.5 12h11',w:2.2},
+  up:{d:'M7 17 17 7M9 7h8v8',w:2.4},
+  wave:{d:'M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4',w:2.2},
+};
+function svgIcon(n){
+  const e=ICONS[n]; if(!e) return '';
+  const o=typeof e==='string'?{d:e}:e;
+  return o.fill
+    ? `<svg viewBox="0 0 24 24" fill="currentColor"><path d="${o.d}"/></svg>`
+    : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${o.w||2}" stroke-linecap="round" stroke-linejoin="round"><path d="${o.d}"/></svg>`;
+}
+document.querySelectorAll('[data-i]').forEach(el=>{el.classList.add('ic');el.innerHTML=svgIcon(el.dataset.i)});
+
+const SYS='<svg width="54" height="14" viewBox="0 0 54 14" fill="currentColor"><path d="M14 4.4a11 11 0 0 1 14 0L21 12.6z"/><path d="M32 12.6 42 2.6v10z"/><rect x="45.5" y="2.2" width="7" height="10.6" rx="1.5"/><rect x="47.5" y="1" width="3" height="1.6" rx=".5"/></svg>';
+document.querySelectorAll('[data-sb]').forEach(el=>el.innerHTML='<span>18:05</span>'+SYS);
+
+document.querySelectorAll('[data-segs]').forEach(el=>{
+  const n=+el.dataset.segs,d=+el.dataset.done;let h='';
+  for(let i=0;i<n;i++)h+=`<span class="${i<d?'d':i===d?'c':''}"></span>`;el.innerHTML=h;
+});
+document.querySelectorAll('[data-ticks]').forEach(el=>{
+  const n=+el.dataset.ticks,d=+el.dataset.done;let h='';
+  for(let i=0;i<n;i++)h+=`<span class="${i<d?'d':i===d?'c':''}"></span>`;el.innerHTML=h;
+});
+document.querySelectorAll('[data-eprog]').forEach(el=>{
+  el.innerHTML=el.dataset.eprog.split(',').map(p=>{
+    const [w,f]=p.split(':');const cur=f.endsWith('c');const v=parseFloat(f);
+    return `<span class="${cur?'c':''}" style="flex:${w}"><i style="width:${v*100}%"></i></span>`;
+  }).join('');
+});
+
+// wykres liniowy
+document.querySelectorAll('svg[data-line]').forEach(s=>{
+  const v=s.dataset.line.split(',').map(Number),W=+s.getAttribute('width'),H=+s.getAttribute('height'),c=s.dataset.c;
+  const min=Math.min(...v)-1.5,max=Math.max(...v)+1,p=8;
+  const pts=v.map((y,i)=>[p+i*(W-2*p)/(v.length-1),p+(H-2*p)*(1-(y-min)/(max-min))]);
+  const d=pts.map((q,i)=>(i?'L':'M')+q[0].toFixed(1)+' '+q[1].toFixed(1)).join(' ');
+  const id='g'+Math.random().toString(36).slice(2,7);
+  s.innerHTML=`<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c}" stop-opacity=".35"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></linearGradient></defs>`+
+    `<path d="${d} L${pts.at(-1)[0]} ${H} L${pts[0][0]} ${H}Z" fill="url(#${id})"/>`+
+    `<path d="${d}" fill="none" stroke="${c}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`+
+    pts.map((q,i)=>`<circle cx="${q[0]}" cy="${q[1]}" r="${i===pts.length-1?5:3}" fill="${c}"/>`).join('');
+});
+document.querySelectorAll('svg[data-spark]').forEach(s=>{
+  const v=s.dataset.spark.split(',').map(Number),W=+s.getAttribute('width'),H=+s.getAttribute('height');
+  const min=Math.min(...v),max=Math.max(...v)||1,p=3;
+  const pts=v.map((y,i)=>[p+i*(W-2*p)/(v.length-1),p+(H-2*p)*(1-(y-min)/((max-min)||1))]);
+  s.innerHTML=`<path d="${pts.map((q,i)=>(i?'L':'M')+q[0]+' '+q[1]).join(' ')}" fill="none" stroke="#CBA6F7" stroke-width="1.8" stroke-linejoin="round"/><circle cx="${pts.at(-1)[0]}" cy="${pts.at(-1)[1]}" r="2.6" fill="#CBA6F7"/>`;
+});
+document.querySelectorAll('[data-bars]').forEach(el=>{
+  const v=el.dataset.bars.split(',').map(Number),min=+el.dataset.min,max=Math.max(...v);
+  el.innerHTML=v.map((x,i)=>`<div class="${i===v.length-1?'o':''}" style="height:${((x-min)/(max-min))*100}%"><b>${String(x).replace('.',',')}</b></div>`).join('');
+});
+
+// powtórzenia
+const fmtKg=x=>(Math.round(x*100)/100).toString().replace('.',',');
+document.querySelectorAll('[data-reps]').forEach(box=>{
+  const ph=box.closest('.phone');let n=+box.dataset.reps;const t=+box.dataset.target,tpl=box.dataset.tpl;
+  const outs=ph.querySelectorAll('[data-out]'),save=ph.querySelector('[data-save] span'),chips=ph.querySelectorAll('[data-set]');
+  const ring=ph.querySelector('[data-ring]'),over=ph.querySelector('[data-over]');
+  const r=()=>{
+    outs.forEach(o=>o.textContent=n);
+    if(save)save.textContent=tpl.replace('{n}',n);
+    chips.forEach(c=>c.classList.toggle('on',+c.dataset.set===n));
+    if(ring){const C=+ring.dataset.c;ring.style.strokeDashoffset=C*(1-Math.min(n,t)/t);
+      if(over){over.style.strokeDashoffset=C*(1-Math.max(0,Math.min(n-t,t))/t)}}
+  };
+  ph.querySelectorAll('[data-act=minus]').forEach(b=>b.onclick=()=>{n=Math.max(0,n-1);r()});
+  ph.querySelectorAll('[data-act=plus]').forEach(b=>b.onclick=()=>{n=Math.min(99,n+1);r()});
+  chips.forEach(c=>c.onclick=()=>{n=+c.dataset.set;r()});
+  if(box.dataset.kg){let kg=+box.dataset.kg;const ko=ph.querySelectorAll('[data-kgout]');
+    const rk=()=>ko.forEach(o=>o.textContent=fmtKg(kg));
+    ph.querySelectorAll('[data-kgact=minus]').forEach(b=>b.onclick=()=>{kg=Math.max(0,kg-1.25);rk()});
+    ph.querySelectorAll('[data-kgact=plus]').forEach(b=>b.onclick=()=>{kg+=1.25;rk()});}
+  r();
+});
+
+// przerwy
+const fmt=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+document.querySelectorAll('[data-rest]').forEach(box=>{
+  const ph=box.closest('.phone');let total=+box.dataset.total,left=+box.dataset.left,paused=false,wait=0;
+  const T0=total,L0=left;
+  const tEl=ph.querySelectorAll('[data-time]'),tot=ph.querySelectorAll('[data-tot]'),bars=ph.querySelectorAll('[data-bar]'),ring=ph.querySelector('[data-rring]');
+  const pb=ph.querySelector('[data-act=pause]');
+  const r=()=>{
+    tEl.forEach(e=>e.textContent=fmt(left));tot.forEach(e=>e.textContent=fmt(total));
+    bars.forEach(b=>b.style.width=(100*(total-left)/total)+'%');
+    if(ring){const C=+ring.dataset.c;ring.style.strokeDashoffset=C*(1-left/total)}
+  };
+  ph.querySelector('[data-act=m30]').onclick=()=>{total=Math.max(30,total-30);left=Math.max(0,left-30);r()};
+  ph.querySelector('[data-act=p30]').onclick=()=>{total+=30;left+=30;r()};
+  pb.onclick=()=>{paused=!paused;const i=pb.querySelector('.ic');i.innerHTML=svgIcon(paused?'play':'pause')};
+  setInterval(()=>{
+    if(paused)return;
+    if(left>0){left--;r()}else if(++wait>2){wait=0;total=T0;left=L0;r()}
+  },1000);
+  r();
+});
+
+// widok
+const st={m:'variant',v:'A',s:'plany'};
+const V=['A','B','C','D'],S=['plany','seria','przerwa','sum'];
+function apply(){
+  document.body.className='m-'+st.m;
+  document.querySelectorAll('.pw').forEach(w=>w.hidden=st.m==='variant'?w.dataset.v!==st.v:w.dataset.s!==st.s);
+  document.querySelectorAll('#mode button').forEach(b=>b.classList.toggle('on',b.dataset.m===st.m));
+  document.querySelectorAll('#pickV button').forEach(b=>b.classList.toggle('on',b.dataset.v===st.v));
+  document.querySelectorAll('#pickS button').forEach(b=>b.classList.toggle('on',b.dataset.s===st.s));
+  document.getElementById('pickV').hidden=st.m!=='variant';
+  document.getElementById('pickS').hidden=st.m!=='screen';
+  V.forEach(v=>document.getElementById('notes-'+v).hidden=!(st.m==='variant'&&st.v===v));
+  fit();
+}
+function fit(){
+  const stage=document.getElementById('stage');
+  const need=4*360+3*32+40;const z=Math.min(1,(window.innerWidth-48)/need);
+  stage.style.zoom=z;
+}
+document.querySelectorAll('#mode button').forEach(b=>b.onclick=()=>{st.m=b.dataset.m;apply()});
+document.querySelectorAll('#pickV button').forEach(b=>b.onclick=()=>{st.v=b.dataset.v;apply()});
+document.querySelectorAll('#pickS button').forEach(b=>b.onclick=()=>{st.s=b.dataset.s;apply()});
+window.addEventListener('keydown',e=>{
+  if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;
+  const d=e.key==='ArrowRight'?1:-1;
+  if(st.m==='variant'){st.v=V[(V.indexOf(st.v)+d+4)%4]}else{st.s=S[(S.indexOf(st.s)+d+4)%4]}
+  apply();
+});
+window.addEventListener('resize',fit);
+const q=new URLSearchParams(location.search);
+if(q.get('m'))st.m=q.get('m');if(q.get('v'))st.v=q.get('v');if(q.get('s'))st.s=q.get('s');
+apply();
+</script>
+</body>
+</html>
